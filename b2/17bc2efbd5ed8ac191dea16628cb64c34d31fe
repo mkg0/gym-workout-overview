@@ -1,0 +1,19 @@
+data.js
+  s_5ddb7f9dfd61d1::t_a96d3754614c83 71-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b217bc2efbd5ed8ac191dea16628cb64c34d31fe",
+  "prompts": {},
+  "sessions": {
+    "s_5ddb7f9dfd61d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52ff6309-a96a-4618-9aa7-0ee3d6ade596",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
