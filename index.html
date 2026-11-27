@@ -18,8 +18,11 @@
   <header class="mast">
     <h1>Workout overview</h1>
     <div class="mast-r">
-      <span class="who" id="who"></span>
+      <!-- who the numbers are for; a click opens the person's details -->
+      <button class="who" id="who" aria-expanded="false" aria-controls="person"></button>
       <label class="pick"><span>Program</span><select id="program"></select></label>
+      <!-- the program can be changed on the page -->
+      <button class="btn" id="edit" aria-pressed="false" title="Change this program on the page: its sessions, their exercises and their order">Edit</button>
       <!-- the week as text, for an AI assistant to review -->
       <span class="export">
         <button class="btn" id="export" title="Copy this program’s week as text, to give to an AI assistant for a review">Export</button>
@@ -27,6 +30,10 @@
       </span>
     </div>
   </header>
+
+  <!-- the person's details, and the line that shows while the program can be changed -->
+  <div class="ebar" id="person" hidden></div>
+  <div class="ebar" id="ebar" hidden></div>
 
   <!-- what the check of data.js and user.js found, if anything -->
   <div class="notice" id="notice" role="status" hidden></div>

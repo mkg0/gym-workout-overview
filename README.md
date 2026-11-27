@@ -38,6 +38,9 @@ before any training data exists.
   still recovering and when it is ready for the next session.
 - **One muscle.** Click any muscle for its week: what trains it, when its
   fatigue peaks, and whether it is trained again before it has recovered.
+- **Edit.** Change a program on the page: add, remove, reorder and move
+  exercises, name sessions, start new programs. The figures and charts follow
+  every change at once.
 - **Export.** Copy the week as text to hand to an AI assistant or a coach for
   a review.
 
@@ -56,8 +59,15 @@ are remembered in your browser.
 ## Make it yours
 
 Out of the box the page shows two sample programs for a default person, an
-adult of 30. To put in your own, copy `user.example.js` to `user.js` and edit
-it:
+adult of 30. There are two ways to put in your own.
+
+**On the page.** Click **Edit** to change a program or start a new one, and
+click the profile at the top to set your sex, birth year and training hour.
+Everything is kept in your browser. **Save as user.js** in the edit line
+gives you a file with all of it, to keep in the folder or carry to another
+computer.
+
+**In a file.** Copy `user.example.js` to `user.js` and edit it:
 
 | What | In `user.js` |
 |---|---|
@@ -66,7 +76,9 @@ it:
 | Your own sets, reps or rest for an exercise | `EXERCISES` |
 
 `user.js` is laid over the shared data when the page loads. Git ignores it, so
-your program and your details stay on your computer.
+your program and your details stay on your computer. What you change on the
+page goes on top of the file; if the file changes later, the page asks which
+one to keep.
 
 The shared data is in `data.js`, the same for everyone:
 

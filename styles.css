@@ -42,7 +42,8 @@ b, strong { font-weight: 500; }
 .mast { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 24px; }
 .mast h1 { font-size: 17px; font-weight: 500; }
 .mast-r { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 30px; }
-.who { font-size: 14px; color: var(--muted); cursor: default; }
+.who { font-size: 14px; color: var(--muted); }
+.who:hover, .who[aria-expanded="true"] { color: var(--text); }
 .pick { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
 .pick select { appearance: none; -webkit-appearance: none; padding: 6px 22px 6px 0; font-size: 15px; font-weight: 500; color: var(--text);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2317151f' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 2px center; }
@@ -53,6 +54,29 @@ b, strong { font-weight: 500; }
 .export-note[hidden] { display: none; }
 .export-note a { margin-left: 8px; color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .export-note a:focus-visible { outline-color: var(--secondary); }
+
+/* ---- changing the program and the person on the page ----
+   Fields and steps are pills, like every other control; nothing is drawn around a group of them. */
+.btn.on { background: var(--text); color: var(--ground); }
+.ebar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 26px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+.ebar[hidden] { display: none; }
+.e-field { display: inline-flex; align-items: center; gap: 10px; }
+.e-field input, .x-add input { height: 30px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 999px; background: none; font: inherit; font-size: 14px; color: var(--text); }
+.e-field input[type="number"] { width: 9ch; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.e-field input[data-hour] { width: 7ch; }
+.e-field input:hover, .e-field input:focus, .x-add input:hover, .x-add input:focus { border-color: var(--text); }
+.e-acts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.e-acts > span, .e-ask { margin-right: 4px; }
+.e-ask { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--text); }
+.e-acts button { height: 26px; padding: 0 11px; border: 1px solid var(--edge); border-radius: 999px; font-size: 12.5px; line-height: 1; white-space: nowrap; color: var(--text); }
+.e-acts button:hover { border-color: var(--text); }
+.e-acts [data-yes] { background: var(--text); border-color: var(--text); color: var(--ground); }
+.e-note { margin-left: auto; }
+.ebar .seg button { padding: 3px 11px 4px; font-size: 13px; }
+.n-stale b { margin-bottom: 6px; }
+.notice .n-stale b::before { background: var(--warm); }
+.notice > b + ul + .n-stale { margin-top: 14px; }
+body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 
 /* what the check of data.js found */
 .notice { margin-top: 20px; font-size: 14px; }
@@ -169,6 +193,39 @@ b, strong { font-weight: 500; }
 .x-all { padding: 0 0 12px 30px; font-size: 12.5px; line-height: 24px; color: var(--muted); }
 .x-all button { height: 24px; margin-left: 6px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 999px; font-size: 12px; line-height: 1; }
 .xrow [data-m].on { background: var(--load); box-shadow: 0 0 0 2px var(--load); border-radius: 4px; color: var(--text); }
+/* While the program is being changed: a grip before each exercise and a cross after it, a field
+   for the session's name, and a field that searches the library for an exercise to add. */
+.x-name { display: flex; margin: 6px 0 10px; font-size: 13px; color: var(--muted); }
+.x-name input { flex: 1; min-width: 0; }
+.editing .x-list li { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 30px; align-items: start; }
+.editing .x-list .xrow { grid-template-columns: minmax(0, 1fr) auto; width: auto; margin: 0; padding-left: 8px; padding-right: 8px; }
+.editing .x-list .x-no { display: none; }
+.editing .x-list .x-held { grid-column: 2; }
+.editing .x-edit, .editing .x-all { grid-column: 1 / -1; }
+.x-grip { display: grid; place-items: center; height: 46px; color: var(--none); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.x-grip svg, .x-del svg { fill: none; stroke: currentColor; stroke-linecap: round; }
+.x-grip svg { stroke-width: 2.2; }
+.x-del svg { stroke-width: 1.5; }
+.x-grip:hover, li.drag .x-grip { color: var(--text); }
+.x-del { display: grid; place-items: center; width: 28px; height: 28px; margin: 9px 0 0 2px; border-radius: 50%; color: var(--muted); }
+.x-del:hover { background: var(--text); color: var(--ground); }
+li.drag { z-index: 2; }
+li.drag .xrow { background: var(--ground); box-shadow: 0 0 0 1px var(--edge), 0 14px 34px rgba(40, 20, 100, 0.16); }
+li.drop-above::before, li.drop-below::after { content: ""; position: absolute; left: 22px; right: 30px; height: 2px; border-radius: 2px; background: var(--primary); }
+li.drop-above::before { top: -1px; }
+li.drop-below::after { bottom: -1px; }
+.x-edit button:disabled { opacity: 0.3; cursor: default; }
+.x-edit button:disabled:hover { border-color: var(--edge); }
+.x-edit button.x-day { width: auto; padding: 0 9px; font-size: 12px; }
+.x-move { padding-bottom: 14px; }
+.x-add { margin-top: 12px; }
+.x-add input { width: 100%; }
+.x-found { margin-top: 4px; }
+.xrow.x-pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.xrow.x-pick .x-sets { padding: 4px 10px 5px; border: 1px solid var(--edge); border-radius: 999px; font-size: 12.5px; color: var(--text); }
+.xrow.x-pick:hover .x-sets { background: var(--text); border-color: var(--text); color: var(--ground); }
+.x-nofind { padding: 10px 0; font-size: 13px; color: var(--muted); }
+#side .e-acts { display: flex; margin-top: 16px; font-size: 13px; color: var(--muted); }
 /* week plan: one row per day, with a bar for the size of its session */
 .xrow.wk { grid-template-columns: 38px minmax(0, 1fr) auto; align-items: baseline; padding: 8px 14px 9px; }
 .xrow.wk .x-no { font-size: 13px; font-weight: 400; line-height: 1.5; }

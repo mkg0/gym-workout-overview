@@ -47,6 +47,9 @@ should be left out.
 - A profile sets the weekly goal, the weekly upper limit, the size of a full
   session and how long muscles take to recover.
 - The page shows which profile is in use.
+- **Changing the person on the page:** click the profile to set the sex, the
+  birth year and the hour of training. The change is kept in the browser and
+  takes the place of the file's; one step goes back to the file's.
 
 ### Program and day selection
 - Program selector.
@@ -54,6 +57,29 @@ should be left out.
   are included: they show the fatigue still left from earlier sessions and name
   the next session.
 - A **Week** entry that sums every training day. The page opens on it.
+
+### Changing a program on the page
+**Edit** turns the page itself into the editor: the figures, the numbers and
+the charts follow every change at once.
+
+- **Add an exercise** to the selected day by typing part of its name or a
+  muscle it works. Pointing at a match shows the muscles it works on the
+  figures before it is added. Adding one to a rest day makes it a session.
+- **Take an exercise out**, **change the order** by dragging or one place at a
+  time, and **move an exercise to another day**.
+- **Name a session**, **copy a session** from another day onto a rest day, or
+  **make a day a rest day**.
+- **Programs:** rename the program, start a new empty one, duplicate it or
+  delete it.
+- Steps that cannot be taken back (deleting a program, emptying a day,
+  discarding the changes) ask first.
+- **Where the changes are kept:** in the browser. From the first change on,
+  the page shows its own copy of the programs in place of the file's.
+  **Discard changes** goes back to the file's.
+- **Save as user.js** gives a `user.js` that holds the programs, the person
+  and the sets, reps and rest as the page has them, to put in the folder.
+- If the programs in the file change after they were changed on the page, the
+  page says so and lets the person choose which to keep.
 
 ### Day summary
 - The selected day's name, with its number of sets, exercises, minutes and
@@ -296,7 +322,7 @@ These values are starting assumptions, not measurements. Adjust them to match
 your own recovery.
 
 ### Check of the data
-When the page loads it checks `data.js` and `user.js`. Anything that does not fit is left out
+When the page loads it checks `data.js`, `user.js` and what the browser keeps. Anything that does not fit is left out
 or given a stand-in value, and listed at the top of the page: an exercise that
 is not in the library, a muscle name that is not in `MUSCLES`, a missing number
 of sets, recovery time or size, a program without seven days, a rule outside
@@ -320,8 +346,11 @@ default ones, and what it gives for an exercise goes over the library's entry.
 Without it the page runs on the defaults. To make one, copy `user.example.js`
 to `user.js` and change it.
 
-What is changed on the page itself (sets, reps, rest, starred muscles, the
-chosen program) is kept in the browser, on top of both files.
+What is changed on the page itself is kept in the browser, on top of both
+files: sets, reps and rest, the starred muscles, the chosen program, and the
+programs and the person once they are changed there (see "Changing a program
+on the page"). A program or person changed on the page takes the place of the
+file's until the change is discarded.
 
 ## Programs
 
@@ -337,10 +366,10 @@ Each program is analysed as if it repeated every week.
 | Session | Exercises, in order |
 |---|---|
 | Full body A | Back squat, bench press, lat pulldown, lateral raise, tricep pushdown (rope), leg curl, cable crunch |
-| Full body B | Deadlift, incline dumbbell press, seated cable row, dumbbell shoulder press, barbell curl, leg press, standing calf raise |
+| Full body B | Deadlift, incline dumbbell press, seated cable row (narrow grip), dumbbell shoulder press, barbell curl, leg press, standing calf raise |
 | Upper 1 | Bench press, barbell row, overhead press, lat pulldown, barbell curl, tricep pushdown (rope) |
 | Lower 1 | Back squat, Romanian deadlift, leg press, leg curl, standing calf raise, cable crunch |
-| Upper 2 | Incline dumbbell press, pull-up, lateral raise, seated cable row, hammer curl, overhead triceps extension, face pull |
+| Upper 2 | Incline dumbbell press, pull-up, lateral raise, seated cable row (narrow grip), hammer curl, overhead triceps extension, face pull |
 | Lower 2 | Deadlift, walking lunge, leg extension, hip thrust, seated calf raise, hanging leg raise |
 
 To use a program of your own, give `user.js` a `PROGRAMS` list. A day lists its
@@ -390,7 +419,7 @@ kept in this folder.
 
 ## Not built yet
 
-- Editing programs and the profile in the app, kept in the browser (for now they are written in `user.js`).
+- Adding an exercise of your own to the library on the page (the library is in `data.js`).
 - Balance ratios such as push vs pull or quads vs hamstrings.
 - Comparing two programs side by side.
 - Load by weight, reps or effort; only sets are counted.

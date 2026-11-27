@@ -6,8 +6,21 @@
   const SHARED = window.WO_DATA || {}, OWN = window.WO_USER || {};
   const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, a[k] && b[k] ? { ...a[k], ...b[k] } : b[k] ?? a[k]]));
   const { DAYS, MUSCLES, PROFILES = [] } = SHARED;
-  const EXERCISES = over(SHARED.EXERCISES, OWN.EXERCISES), MODEL = { ...SHARED.MODEL }, PERSON = { ...(OWN.PERSON || SHARED.PERSON) };
-  const PROGRAMS = (Array.isArray(OWN.PROGRAMS) && OWN.PROGRAMS.length ? OWN.PROGRAMS : SHARED.PROGRAMS) || [];
+  const EXERCISES = over(SHARED.EXERCISES, OWN.EXERCISES), MODEL = { ...SHARED.MODEL };
+  // The programs and the person can also be changed on the page. What is changed there is kept in
+  // this browser and takes the place of the files' until it is discarded. With it is kept what the
+  // files' programs were at the time, so the page can tell when the file has changed since.
+  const stored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const keep = (key, v) => { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+  const FILE = window.WO_USER ? 'user.js' : 'data.js';
+  const FILE_PERSON = OWN.PERSON || SHARED.PERSON || {};
+  const FILE_MARK = JSON.stringify((Array.isArray(OWN.PROGRAMS) && OWN.PROGRAMS.length ? OWN.PROGRAMS : SHARED.PROGRAMS) || []);
+  let kept = stored('wo-programs'), keptPerson = stored('wo-person');
+  if (!kept || !Array.isArray(kept.list) || !kept.list.length || JSON.stringify(kept.list) === FILE_MARK) keep('wo-programs', kept = null);   // nothing kept, or the same as the file
+  if (!keptPerson || typeof keptPerson !== 'object' || JSON.stringify(keptPerson) === JSON.stringify(FILE_PERSON)) keep('wo-person', keptPerson = null);
+  const STALE = !!kept && kept.base !== FILE_MARK;   // the file's programs are not the ones the page's were made from
+  const PERSON = { ...(keptPerson || FILE_PERSON) };
+  const PROGRAMS = kept ? kept.list : JSON.parse(FILE_MARK);   // a copy: every day is its own, so one can be changed without the others
   const BODY = window.WO_BODY;
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   let PROFILE, AGE;               // the profile that goes with the person's age; set by the check
@@ -117,18 +130,24 @@
           else return true;
           return false;
         }).map(e => {
-          // sets, reps and rest: the day's own if it gives them, else the exercise's, else the usual.
-          // A range of sets, such as [3, 4], is shown as "3–4" and counted as its middle.
-          const ex = EXERCISES[e.id], range = [].concat(e.sets ?? ex.sets ?? MODEL.sets), lo = Math.min(...range), hi = Math.max(...range);
-          if (e.rest != null && !(num(e.rest) && e.rest >= 0)) out.push(`${ex.name} in “${name}” (“${p.name}”) has a rest time that is not a number of seconds. Using the usual rest.`);
-          const rest = num(e.rest) && e.rest >= 0 ? e.rest : ex.rest;
-          const own = { sets: (lo + hi) / 2, setsText: lo === hi ? String(lo) : `${lo}–${hi}`, reps: String(e.reps ?? ex.reps ?? MODEL.reps ?? '') };
-          return { id: e.id, ...own, own, rest };   // "own" is what data.js says; a change on the page goes over it
+          if (e.rest != null && !(num(e.rest) && e.rest >= 0)) out.push(`${EXERCISES[e.id].name} in “${name}” (“${p.name}”) has a rest time that is not a number of seconds. Using the usual rest.`);
+          return entry(e);
         });
         return exercises.length ? { name, exercises } : null;   // a day with nothing left in it is a rest day
       });
     });
     return out;
+  }
+
+  // One exercise of a day, as the page works with it. Sets, reps and rest: the day's own if it gives
+  // them, else the exercise's, else the usual. A range of sets, such as [3, 4], is shown as "3–4" and
+  // counted as its middle. "own" is what the data says (a change on the page goes over it); "src" is
+  // the entry as it was written, which is what is kept when the program is changed on the page.
+  function entry(e) {
+    const ex = EXERCISES[e.id], range = [].concat(e.sets ?? ex.sets ?? MODEL.sets), lo = Math.min(...range), hi = Math.max(...range);
+    const rest = typeof e.rest === 'number' && isFinite(e.rest) && e.rest >= 0 ? e.rest : ex.rest;
+    const own = { sets: (lo + hi) / 2, setsText: lo === hi ? String(lo) : `${lo}–${hi}`, reps: String(e.reps ?? ex.reps ?? MODEL.reps ?? '') };
+    return { id: e.id, ...own, own, rest, src: e };
   }
 
   // Colours come from the stylesheet (custom properties on :root), so the figures, the charts and
@@ -221,7 +240,9 @@
 
   // ---- state ----
   // before = the figures show fatigue going into the session instead of after it
-  const state = { program: PROGRAMS[0]?.id, tab: 'week', muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false };
+  // edit = the program can be changed on the page; peek = an exercise of the library that is pointed
+  // at in the list of ones to add; ask = the step that waits for a yes; who = the person's details are open
+  const state = { program: PROGRAMS[0]?.id, tab: 'week', muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false, edit: false, peek: null, ask: null, who: false };
   let P, A;
   const isWeek = () => state.tab === 'week';
   const hasSession = () => !isWeek() && !!P.days[state.tab];
@@ -239,6 +260,7 @@
   }
   const activeEx = () => state.hoverEx || state.pinEx;
   const exOf = ref => P.days[ref.d].exercises[ref.i];
+  const shown = () => state.peek || (activeEx() ? exOf(activeEx()).id : null);   // the exercise whose muscles the figures show
   const sameRef = (a, b) => (!a && !b) || (!!a && !!b && a.d === b.d && a.i === b.i);
   const dayName = d => (P.days[d] ? P.days[d].name : 'Rest');
   const daySets = d => (P.days[d] ? P.days[d].exercises.reduce((a, e) => a + e.sets, 0) : 0);
@@ -264,7 +286,7 @@
   }
 
   function paintBody() {
-    const ref = activeEx(), hl = ref ? EXERCISES[exOf(ref).id].muscles : null;
+    const id = shown(), hl = id ? EXERCISES[id].muscles : null;
     document.querySelectorAll('.rm').forEach(p => {
       const m = p.dataset.m, role = hl ? roleOf(hl[m]) : 0;   // in the exercise shown: 1 = primary, 2 = secondary, 3 = strong secondary
       p.style.fill = hl ? [REST, PRIMARY, SECOND, STRONG][role] : loadTone(m, p.ownerSVGElement.id.slice(5));
@@ -279,13 +301,13 @@
   // The scale uses the figures' own colours: a strip from no load to the limit, then a block for "over".
   // On a training day it carries the switch between fatigue after the session (the default) and before it.
   function renderLegend() {
-    const el = $('legend'), ref = activeEx(), week = isWeek();
+    const el = $('legend'), ref = shown(), week = isWeek();
     if (ref) {
       // the key for the exercise shown; its swatches are drawn by the stylesheet
       const chip = (k, t) => `<li><i class="lg-chip k${k}"></i>${t}</li>`;
-      el.innerHTML = `<div class="lg-head"><b>${EXERCISES[exOf(ref).id].name}</b><span class="lg-note">muscles it works</span></div>` +
+      el.innerHTML = `<div class="lg-head"><b>${EXERCISES[ref].name}</b><span class="lg-note">muscles it works</span></div>` +
         // the middle step is named only when the exercise has such a muscle
-        `<ul class="lg-roles">${chip(1, 'Primary')}${Object.values(EXERCISES[exOf(ref).id].muscles).some(w => roleOf(w) === 3) ? chip(3, 'Strong secondary') : ''}${chip(2, 'Secondary')}${chip(0, 'Not used')}</ul>`;
+        `<ul class="lg-roles">${chip(1, 'Primary')}${Object.values(EXERCISES[ref].muscles).some(w => roleOf(w) === 3) ? chip(3, 'Strong secondary') : ''}${chip(2, 'Secondary')}${chip(0, 'Not used')}</ul>`;
       return;
     }
     const opt = (id, text) => { const on = state.before === (id === 'before'); return `<button data-when="${id}" aria-pressed="${on}"${on ? ' class="on"' : ''}>${text}</button>`; };
@@ -376,26 +398,65 @@
 
   const changed = e => edited(e) || Number.isFinite(rests[e.id]);   // sets, reps or rest set on the page
   const RESET = ' <button data-edit="reset" aria-label="Reset sets, reps and rest">Reset</button>';
-  function exRow(d, i) {
-    const e = P.days[d].exercises[i], ex = EXERCISES[e.id], ms = Object.entries(ex.muscles);
-    const names = keep => ms.filter(keep).map(([m]) => `<span data-m="${m}">${MUSCLES[m].name}</span>`).join(', ');
-    // after the primary muscles: the strong secondary ones, a shade darker, then the secondary ones
+  // an exercise's name, and under it the muscles it works: the primary ones, then the strong
+  // secondary ones, a shade darker, then the secondary ones
+  function exName(ex) {
+    const ms = Object.entries(ex.muscles), names = keep => ms.filter(keep).map(([m]) => `<span data-m="${m}">${MUSCLES[m].name}</span>`).join(', ');
     const strong = names(([, w]) => roleOf(w) === 3).toLowerCase(), light = names(([, w]) => roleOf(w) === 2).toLowerCase();
-    const sec = [strong && `<span class="x-mid">${strong}</span>`, light].filter(Boolean).join(', '), held = sameRef(state.pinEx, { d, i });
-    return `<li><button class="xrow${held ? ' held' : ''}" data-d="${d}" data-i="${i}" aria-pressed="${held}"><span class="x-no">${i + 1}</span>` +
-      `<span class="x-main"><b>${ex.name}</b><span class="x-m"><span class="x-prim">${names(([, w]) => w >= 1)}</span>${sec ? ` <span class="x-sec">+ ${sec}</span>` : ''}</span></span>` +
-      `<span class="x-sets">${setsLabel(e)}</span>${held ? '<span class="x-held">Held</span>' : ''}</button>` +
+    const sec = [strong && `<span class="x-mid">${strong}</span>`, light].filter(Boolean).join(', ');
+    return `<span class="x-main"><b>${ex.name}</b><span class="x-m"><span class="x-prim">${names(([, w]) => w >= 1)}</span>${sec ? ` <span class="x-sec">+ ${sec}</span>` : ''}</span></span>`;
+  }
+  const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M3 3h.01M7 3h.01M3 8h.01M7 8h.01M3 13h.01M7 13h.01"/></svg>';
+  const CROSS = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
+  function exRow(d, i) {
+    const e = P.days[d].exercises[i], ex = EXERCISES[e.id], held = sameRef(state.pinEx, { d, i }), ed = state.edit, last = P.days[d].exercises.length - 1;
+    // while the program is being changed: a grip to drag the row by, a cross that takes it out, and,
+    // for the exercise that is held, its place in the session and the day it is on
+    const place = !ed ? '' : `<div class="x-edit x-move"><span class="x-cell"><span>Order</span><button data-shift="-1" aria-label="Move up"${i ? '' : ' disabled'}>↑</button>` +
+      `<button data-shift="1" aria-label="Move down"${i < last ? '' : ' disabled'}>↓</button></span><span class="x-cell"><span>Move to</span>` +
+      DAYS.map((wd, k) => (k === d ? '' : `<button class="x-day" data-to="${k}" aria-label="Move to ${DAY_NAMES[k]}">${wd}</button>`)).join('') + `</span></div>`;
+    return `<li>${ed ? `<span class="x-grip" data-grip title="Drag to change the order">${GRIP}</span>` : ''}` +
+      `<button class="xrow${held ? ' held' : ''}" data-d="${d}" data-i="${i}" aria-pressed="${held}"><span class="x-no">${i + 1}</span>` +
+      `${exName(ex)}<span class="x-sets">${setsLabel(e)}</span>${held ? '<span class="x-held">Held</span>' : ''}</button>` +
+      (ed ? `<button class="x-del" data-del="${i}" aria-label="Remove ${attr(ex.name)}" title="Remove">${CROSS}</button>` : '') +
       // while it is held, its sets, reps and rest time can be set
       // (one row; a single Reset under it puts all three back)
       (held ? `<div class="x-edit"><span class="x-cell"><span>Sets</span><button data-sets="-1" aria-label="One set fewer">−</button><b class="fig">${e.setsText}</b><button data-sets="1" aria-label="One set more">+</button></span>` +
         `<span class="x-cell"><span>Reps</span><input data-reps value="${attr(e.reps)}" size="6" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Reps per set"></span>` +
         `<span class="x-cell x-pause"><span>Rest</span><button data-rest="-15" aria-label="15 seconds less rest between sets">−</button><b class="fig">${clock(restOf(e))}</b>` +
         `<button data-rest="15" aria-label="15 seconds more rest between sets">+</button></span></div>` +
-        `<p class="x-all">These hold on every day this exercise is in.${changed(e) ? RESET : ''}</p>` : '') + `</li>`;
+        `<p class="x-all">These hold on every day this exercise is in.${changed(e) ? RESET : ''}</p>${place}` : '') + `</li>`;
   }
 
   // one session: a heading and its exercises
-  const session = (d, title) => listHead(title, daySets(d), length(daySeconds(d))) + `<ol class="x-list">${P.days[d].exercises.map((_, i) => exRow(d, i)).join('')}</ol>`;
+  const session = (d, title) => listHead(title, daySets(d), length(daySeconds(d))) +
+    (state.edit ? `<label class="e-field x-name"><span>Session name</span><input data-dname value="${attr(P.days[d].name)}" maxlength="40" autocomplete="off" spellcheck="false"></label>` : '') +
+    `<ol class="x-list">${P.days[d].exercises.map((_, i) => exRow(d, i)).join('')}</ol>`;
+
+  // ---- changing the program on the page ----
+  // A step that cannot be taken back asks first, in its own place: the button turns into the question.
+  const ask = (key, label, question, yes) => (state.ask === key ? `<span class="e-ask">${question} <button data-yes="${key}">${yes}</button><button data-ask="">Keep</button></span>`
+    : `<button data-ask="${key}">${label}</button>`);
+  // The library, searched by the words typed: each has to be in the exercise's name or in a muscle
+  // it works. Those that match by name come first, then those that train the muscle directly.
+  let addText = '';
+  function findEx(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return Object.entries(EXERCISES).map(([id, ex]) => {
+      const name = ex.name.toLowerCase(), ms = Object.entries(ex.muscles).map(([m, w]) => [MUSCLES[m].name.toLowerCase(), w]);
+      const hit = (w, list) => list.some(([n]) => n.includes(w));
+      if (!words.every(w => name.includes(w) || hit(w, ms))) return null;
+      return { id, rank: words.every(w => name.includes(w)) ? 0 : words.every(w => name.includes(w) || hit(w, ms.filter(([, x]) => x >= 1))) ? 1 : 2 };
+    }).filter(Boolean).sort((a, b) => a.rank - b.rank || EXERCISES[a.id].name.localeCompare(EXERCISES[b.id].name)).slice(0, 8);
+  }
+  function foundList() {
+    const has = new Set((P.days[state.tab]?.exercises || []).map(e => e.id)), found = findEx(addText);
+    return found.map(({ id }) => `<li><button class="xrow x-pick" data-pick="${id}">${exName(EXERCISES[id])}<span class="x-sets">${has.has(id) ? 'Add again' : 'Add'}</span></button></li>`).join('') ||
+      (addText.trim() ? '<li class="x-nofind">No exercise in the library matches.</li>' : '');
+  }
+  const addField = () => `<div class="x-add"><input data-add type="text" value="${attr(addText)}" placeholder="Add an exercise: type a name or a muscle" autocomplete="off" spellcheck="false" aria-label="Add an exercise: type a name or a muscle">` +
+    `<ul class="x-found" id="found">${foundList()}</ul></div>`;
 
   function weekPlan() {
     const max = Math.max(1, ...DAYS.map((_, d) => daySets(d)));
@@ -404,20 +465,25 @@
       return `<li><button class="xrow wk${day ? '' : ' rest'}" data-tab="${d}"><span class="x-no">${wd}</span>` +
         `<span class="x-main"><b>${esc(dayName(d))}</b><span class="x-m">${day ? `${day.exercises.length} exercises, about ${length(daySeconds(d))}` : 'No session'}</span></span>` +
         `<span class="x-sets">${day ? `${fmt(daySets(d))} sets` : ''}</span><i class="x-bar"><i style="width:${100 * daySets(d) / max}%"></i></i></button></li>`;
-    }).join('')}</ol><p class="x-hint">Choose a day to see its session.</p>`;
+    }).join('')}</ol><p class="x-hint">${state.edit ? 'Choose a day to change its session.' : 'Choose a day to see its session.'}</p>`;
   }
 
   function renderSide() {
-    const d = state.tab;
+    const d = state.tab, ed = state.edit && !isWeek(), n = P.days[d]?.exercises.length;
     let html;
     if (isWeek()) html = weekPlan();
-    else if (P.days[d]) html = session(d, 'Exercises') + HINT;
+    else if (P.days[d]) html = session(d, 'Exercises') + (!ed ? HINT : addField() +
+      `<p class="x-hint">Drag an exercise by its grip to change the order. Click one to set its sets, reps and rest, or to move it to another day.</p>` +
+      `<p class="e-acts">${ask('rest', 'Make this a rest day', `Take out this session and its ${n} ${plural(n, 'exercise', 'exercises')}?`, 'Take out')}</p>`);
     else {
       const next = [1, 2, 3, 4, 5, 6].map(n => (d + n) % 7).find(n => P.days[n]);
+      const others = DAYS.map((_, k) => k).filter(k => P.days[k]);
       html = listHead('Rest day') + `<p class="x-rest">Nothing is planned for today.` +
-        (next === undefined ? '' : ` The next session is ${esc(dayName(next))} on ${DAY_NAMES[next]}.`) + `</p>`;
+        (next === undefined ? '' : ` The next session is ${esc(dayName(next))} on ${DAY_NAMES[next]}.`) + `</p>` +
+        (!ed ? '' : addField() + (others.length ? `<p class="e-acts x-copy"><span>Or copy a session</span>${others.map(k => `<button data-copy="${k}">${esc(dayName(k))}, ${DAYS[k]}</button>`).join('')}</p>` : ''));
     }
     $('side').innerHTML = html;
+    $('side').classList.toggle('editing', ed);
   }
 
   // ================= analysis =================
@@ -810,9 +876,9 @@
     // ready for a session, grey up to the upper limit, and the "too much" colour past it. Faint lines
     // carry both levels across the chart.
     const ax = ml - 12, zone = (cls, from, to) => (from - to > 3 ? `<rect class="${cls}" x="${ax}" y="${(to + 1.5).toFixed(1)}" width="6" height="${(from - to - 3).toFixed(1)}" rx="3"/>` : '');
-    const goal = zone('c-good', base + 1.5, Y(READY_LEVEL)) + zone('c-zone', Y(READY_LEVEL), Y(limit)) + zone('c-hot', Y(limit), top - 1.5) +
+    const goal = zone('c-good', base + 1.5, Y(READY_LEVEL)) + (limit > 0 ? zone('c-zone', Y(READY_LEVEL), Y(limit)) + zone('c-hot', Y(limit), top - 1.5) : zone('c-zone', Y(READY_LEVEL), top - 1.5)) +   // no sessions: no upper limit
       `<line class="c-goal" x1="${ml}" x2="${W - mr}" y1="${Y(READY_LEVEL)}" y2="${Y(READY_LEVEL)}"/>` +
-      `<line class="c-limit" x1="${ml}" x2="${W - mr}" y1="${Y(limit)}" y2="${Y(limit)}"/><text class="c-note" x="${W - mr}" y="${Y(limit) - 7}" text-anchor="end">upper limit ${pct(limit)}</text>`;
+      (limit > 0 ? `<line class="c-limit" x1="${ml}" x2="${W - mr}" y1="${Y(limit)}" y2="${Y(limit)}"/><text class="c-note" x="${W - mr}" y="${Y(limit) - 7}" text-anchor="end">upper limit ${pct(limit)}</text>` : '');
     const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step), n = v => v.toFixed(1);
     // The curve is drawn one piece per session, from that session to the next, as the day's reading
     // draws it: red at the peak, fading as the fatigue does, and green from where the body is ready
@@ -1155,36 +1221,204 @@
   }
 
   function render() {
-    renderDays(); renderSummary(); renderLegend(); paintBody(); renderSide();
+    renderBar(); renderDays(); renderSummary(); renderLegend(); paintBody(); renderSide();
     renderMuscle(); renderNotes(); renderVolume(); renderRecovery();
   }
 
   function setProgram(id) {
     state.program = id; P = PROGRAMS.find(p => p.id === id); A = analyze(P);
-    state.pinEx = state.hoverEx = null; state.before = false;
+    state.pinEx = state.hoverEx = state.peek = state.ask = null; state.before = false; addText = '';
     hideExport();
     render();
   }
 
   // ---- wiring ----
   const sel = $('program'), page = $('page');
-  sel.innerHTML = PROGRAMS.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  const fillSelect = () => { sel.innerHTML = PROGRAMS.map(p => `<option value="${attr(p.id)}">${esc(p.name)}</option>`).join(''); sel.value = state.program; };
+  fillSelect();
   // The chosen program is kept in the address, so a reload opens it again, and in the browser, for
   // an address that does not name one.
-  sel.addEventListener('change', () => {
-    setProgram(sel.value);
-    try { localStorage.setItem('wo-program', sel.value); } catch {}
-    try { const u = new URL(location.href); u.searchParams.set('program', sel.value); history.replaceState(null, '', u); } catch {}
-  });
+  function choose(id) {
+    sel.value = id; setProgram(id);
+    try { localStorage.setItem('wo-program', id); } catch {}
+    try { const u = new URL(location.href); u.searchParams.set('program', id); history.replaceState(null, '', u); } catch {}
+  }
+  sel.addEventListener('change', () => choose(sel.value));
   $('export').addEventListener('click', exportWeek);
 
+  // ================= changing the program and the person on the page =================
+  // The programs as they are written in a file: an exercise by its id, or with its own values for the day.
+  const rawEx = e => { const own = Object.fromEntries(Object.entries(e.src).filter(([, v]) => v != null)); return Object.keys(own).length > 1 ? own : e.id; };
+  const rawProgram = p => ({ id: p.id, name: p.name, days: p.days.map(day => day && { name: day.name, exercises: day.exercises.map(rawEx) }) });
+  const made = raw => ({ id: raw.id, name: raw.name, days: raw.days.map(day => day && { name: day.name, exercises: day.exercises.map(e => entry(typeof e === 'string' ? { id: e } : { ...e })) }) });
+  // Kept in this browser, with what the file's programs were when the first change was made.
+  function saveList() { kept = { base: kept ? kept.base : FILE_MARK, list: PROGRAMS.map(rawProgram) }; keep('wo-programs', kept); }
+  // after a change to the program: keep it, work the week out again and draw the page
+  function commit(hold) {
+    if (!hold) state.pinEx = state.hoverEx = null;
+    state.peek = state.ask = null;
+    applyEdits(); saveList(); A = analyze(P); render();
+  }
+  const newId = name => {
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'program';
+    let id = base;
+    for (let n = 2; PROGRAMS.some(p => p.id === id); n++) id = `${base}-${n}`;
+    return id;
+  };
+  const dayOf = d => (P.days[d] ||= { name: `${DAY_NAMES[d]} session`, exercises: [] });
+  function addProgram(p) {
+    PROGRAMS.push(p); applyEdits(); saveList(); fillSelect(); choose(p.id);
+    const name = $('ebar').querySelector('[data-pname]');
+    name?.focus(); name?.select();
+  }
+  const reload = () => {   // the page is worked out from its data when it loads, so some changes start it again; it opens where it was
+    try { const u = new URL(location.href); u.searchParams.set('program', state.program); u.searchParams.set('tab', state.tab); history.replaceState(null, '', u); } catch {}
+    location.reload();
+  };
+
+  // The line that shows while the program can be changed: its name, a new one, a copy, and where the changes are kept.
+  function renderBar() {
+    const el = $('ebar'), btn = $('edit');
+    btn.textContent = state.edit ? 'Done' : 'Edit'; btn.setAttribute('aria-pressed', state.edit); btn.classList.toggle('on', state.edit);
+    el.hidden = !state.edit;
+    if (!state.edit) return;
+    el.innerHTML = `<label class="e-field"><span>Program name</span><input data-pname value="${attr(P.name)}" size="30" maxlength="60" autocomplete="off" spellcheck="false"></label>` +
+      `<span class="e-acts"><button data-prog="new">New program</button><button data-prog="copy">Duplicate</button>` +
+      (PROGRAMS.length > 1 ? ask('delete', 'Delete', `Delete “${esc(P.name)}”?`, 'Delete') : '') + `</span>` +
+      `<span class="e-acts e-note">` + (kept ? `<span>Your changes are kept in this browser.</span><button data-prog="file" title="A user.js with the programs, the person and the sets as the page has them now. Put it beside index.html to keep them in a file.">Save as user.js</button>` +
+        ask('discard', 'Discard changes', `Go back to the programs in ${FILE}?`, 'Go back') : `<span>Changes are kept in this browser.</span>`) + `</span>`;
+  }
+
+  // The person: sex, birth year and the hour they train. The profile, the goals and the recovery
+  // times follow from them when the page loads, so a change starts the page again.
+  function renderPerson() {
+    const el = $('person'), sex = String(PERSON.sex || '').toLowerCase();
+    el.hidden = !state.who; $('who').setAttribute('aria-expanded', state.who);
+    if (!state.who) return;
+    const opt = (v, text) => `<button data-sex="${v}" aria-pressed="${sex === v}"${sex === v ? ' class="on"' : ''}>${text}</button>`;
+    el.innerHTML = `<span class="e-field"><span>Sex</span><span class="seg" role="group" aria-label="Sex">${opt('man', 'Man')}${opt('woman', 'Woman')}${opt('', 'Not given')}</span></span>` +
+      `<label class="e-field"><span>Born</span><input data-born type="number" min="1900" max="${new Date().getFullYear()}" value="${PERSON.born ?? new Date().getFullYear() - AGE}"></label>` +
+      `<label class="e-field"><span>Trains at</span><input data-hour type="number" min="0" max="23" value="${Math.floor(WORKOUT_HOUR)}"><span>:00</span></label>` +
+      `<span class="e-acts"><button data-person="save">Save</button><button data-person="close">Cancel</button>${keptPerson ? `<button data-person="file">Use the one in ${FILE}</button>` : ''}</span>` +
+      `<span class="e-note">Kept in this browser. The goals and recovery times follow the age.</span>`;
+  }
+  function savePerson() {
+    const el = $('person'), year = new Date().getFullYear(), born = Math.round(+el.querySelector('[data-born]').value), hour = Math.round(+el.querySelector('[data-hour]').value);
+    const sex = el.querySelector('[data-sex].on')?.dataset.sex;
+    if (!(born >= 1900 && born <= year)) return el.querySelector('[data-born]').focus();
+    if (!(hour >= 0 && hour <= 23)) return el.querySelector('[data-hour]').focus();
+    keep('wo-person', { ...(sex ? { sex } : {}), born, workoutHour: hour });
+    reload();
+  }
+
+  // A user.js that holds what the page has now: the person, the programs, and the sets, reps and
+  // rest that differ from the library's (the file's own, with what was set on the page over them).
+  function userFile() {
+    // a value as it is written in a file: single quotes, as in the example file, and bare keys where they can be
+    const str = v => (/['\\\n\r\u2028\u2029]/.test(v) ? JSON.stringify(v) : `'${v}'`), key = k => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : str(k));
+    const out = v => (v === null ? 'null' : Array.isArray(v) ? `[${v.map(out).join(', ')}]` : typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${key(k)}: ${out(x)}`).join(', ')} }` : typeof v === 'string' ? str(v) : String(v));
+    const ex = {};
+    for (const [id, o] of Object.entries(OWN.EXERCISES || {})) if (EXERCISES[id]) ex[id] = { ...o };
+    for (const [id, o] of Object.entries(edits)) if (EXERCISES[id]) { if (Number.isFinite(o.sets)) (ex[id] ||= {}).sets = o.sets; if (typeof o.reps === 'string') (ex[id] ||= {}).reps = o.reps; }
+    for (const [id, v] of Object.entries(rests)) if (EXERCISES[id] && Number.isFinite(v)) (ex[id] ||= {}).rest = v;
+    return `// Your own data for Workout Overview, saved from the page on ${new Date().toISOString().slice(0, 10)}.\n` +
+      `// It is laid over data.js when the page loads and is not part of the repository. See user.example.js.\n` +
+      `window.WO_USER = (() => {\n` +
+      `  // who the numbers are for: sex, birth year, and the hour of the day you train\n` +
+      `  const PERSON = ${out(Object.fromEntries(['sex', 'born', 'age', 'workoutHour'].filter(k => PERSON[k] != null).map(k => [k, PERSON[k]])))};\n\n` +
+      `  // your own sets, reps or rest (in seconds) for an exercise, where they differ from the library's\n` +
+      `  const EXERCISES = {\n${Object.entries(ex).map(([id, o]) => `    ${key(id)}: ${out(o)},   // ${EXERCISES[id].name}\n`).join('')}  };\n\n` +
+      `  // your programs: seven days from Monday, null for a rest day; exercises by their id in data.js\n` +
+      `  const PROGRAMS = [\n${PROGRAMS.map(rawProgram).map(p => `    { id: ${out(p.id)}, name: ${out(p.name)}, days: [\n${p.days.map(d => `      ${d ? out(d) : 'null'},\n`).join('')}    ] },\n`).join('')}  ];\n\n` +
+      `  return { PERSON, EXERCISES, PROGRAMS };\n})();\n`;
+  }
+  function saveFile() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([userFile()], { type: 'text/javascript' })); a.download = 'user.js';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  $('edit').addEventListener('click', () => {
+    state.edit = !state.edit; state.ask = state.peek = null; addText = '';
+    renderBar(); renderSide(); renderLegend(); paintBody();
+  });
+  $('who').addEventListener('click', () => { state.who = !state.who; renderPerson(); });
+
   page.addEventListener('click', e => {
-    const t = e.target;
+    const t = e.target, d = state.tab;
     let el;
     if ((el = t.closest('[data-tab]'))) {
       state.tab = el.dataset.tab === 'week' ? 'week' : +el.dataset.tab;
-      state.pinEx = state.hoverEx = null; state.before = false;
+      state.pinEx = state.hoverEx = state.peek = state.ask = null; state.before = false; addText = '';
       return render();
+    }
+    // ---- the person ----
+    if ((el = t.closest('[data-sex]'))) return void $('person').querySelectorAll('[data-sex]').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
+    if ((el = t.closest('[data-person]'))) {
+      if (el.dataset.person === 'save') return savePerson();
+      if (el.dataset.person === 'file') { keep('wo-person', null); return reload(); }
+      state.who = false; renderPerson();
+      return $('who').focus();
+    }
+    // ---- the file's programs have changed since the page's were made from them ----
+    if ((el = t.closest('[data-stale]'))) {
+      if (el.dataset.stale === 'file') { keep('wo-programs', null); return reload(); }
+      kept.base = FILE_MARK; keep('wo-programs', kept);
+      return void el.closest('.n-stale').remove();
+    }
+    // ---- changing the program ----
+    if ((el = t.closest('[data-ask]'))) {   // a step that asks first, or its "Keep"
+      state.ask = el.dataset.ask || null;
+      renderBar(); renderSide();
+      return void page.querySelector(state.ask ? `[data-yes="${state.ask}"]` : '[data-ask]')?.focus();
+    }
+    if ((el = t.closest('[data-yes]'))) {
+      const what = el.dataset.yes;
+      if (what === 'discard') { keep('wo-programs', null); return reload(); }
+      if (what === 'rest' && P.days[d]) { P.days[d] = null; return commit(); }
+      if (what === 'delete' && PROGRAMS.length > 1) {
+        PROGRAMS.splice(PROGRAMS.indexOf(P), 1); saveList(); state.program = PROGRAMS[0].id; fillSelect();
+        return choose(PROGRAMS[0].id);
+      }
+      return;
+    }
+    if ((el = t.closest('[data-prog]'))) {
+      const what = el.dataset.prog;
+      if (what === 'file') return saveFile();
+      if (what === 'new') return addProgram({ id: newId('program'), name: 'New program', days: DAYS.map(() => null) });
+      if (what === 'copy') { const name = `${P.name}, copy`; return addProgram(made({ ...rawProgram(P), id: newId(name), name })); }
+      return;
+    }
+    if (state.edit && !isWeek()) {
+      if ((el = t.closest('[data-pick]'))) {   // an exercise of the library, added to the day
+        dayOf(d).exercises.push(entry({ id: el.dataset.pick }));
+        addText = ''; commit();
+        return $('side').querySelector('[data-add]')?.focus();
+      }
+      if ((el = t.closest('[data-copy]')) && !P.days[d]) {   // a rest day takes the session of another day
+        const from = P.days[el.dataset.copy];
+        P.days[d] = { name: from.name, exercises: from.exercises.map(x => entry({ ...x.src })) };
+        return commit();
+      }
+      if ((el = t.closest('[data-del]')) && P.days[d]) {
+        P.days[d].exercises.splice(+el.dataset.del, 1);
+        if (!P.days[d].exercises.length) P.days[d] = null;   // a day with nothing in it is a rest day
+        return commit();
+      }
+      if ((el = t.closest('[data-shift]')) && state.pinEx) {   // the held exercise, one place up or down
+        const ex = P.days[d].exercises, i = state.pinEx.i, to = i + +el.dataset.shift;
+        if (to < 0 || to >= ex.length) return;
+        [ex[i], ex[to]] = [ex[to], ex[i]]; state.pinEx = { d, i: to }; commit(true);
+        const again = $('side').querySelector(`[data-shift="${el.dataset.shift}"]`);
+        return void (again?.disabled ? $('side').querySelector('[data-shift]:not([disabled])') : again)?.focus();
+      }
+      if ((el = t.closest('[data-to]')) && state.pinEx) {   // the held exercise, to another day
+        const [moved] = P.days[d].exercises.splice(state.pinEx.i, 1);
+        if (!P.days[d].exercises.length) P.days[d] = null;
+        dayOf(+el.dataset.to).exercises.push(moved);
+        return commit();
+      }
     }
     if ((el = t.closest('[data-when]'))) {
       state.before = el.dataset.when === 'before';
@@ -1244,6 +1478,53 @@
     else if (!changed(ex) && reset) reset.remove();
   });
 
+  // Names are taken as they are typed: only the parts that show the name are drawn again, so the
+  // field keeps the caret. The search fills its list the same way.
+  page.addEventListener('input', e => {
+    const t = e.target;
+    if (t.matches('[data-add]')) { addText = t.value; state.peek = null; return void ($('found').innerHTML = foundList()); }
+    if (t.matches('[data-pname]')) { P.name = t.value.trim() || 'Program'; saveList(); return void (sel.options[sel.selectedIndex].textContent = P.name); }
+    if (t.matches('[data-dname]') && P.days[state.tab]) { P.days[state.tab].name = t.value.trim() || `${DAY_NAMES[state.tab]} session`; saveList(); renderDays(); renderSummary(); }
+  });
+  page.addEventListener('focusout', e => {
+    const t = e.target;
+    if (t.matches?.('[data-pname]')) t.value = P.name;
+    if (t.matches?.('[data-dname]') && P.days[state.tab]) { t.value = P.days[state.tab].name; renderNotes(); renderRecovery(); }
+  });
+  page.addEventListener('keydown', e => {
+    const t = e.target;
+    if (t.matches?.('[data-add]')) {
+      if (e.key === 'Enter') { e.preventDefault(); $('found').querySelector('[data-pick]')?.click(); }
+      if (e.key === 'Escape' && addText) { addText = t.value = ''; $('found').innerHTML = ''; }
+    } else if (e.key === 'Enter' && t.matches?.('[data-pname], [data-dname]')) t.blur();
+    else if (e.key === 'Enter' && t.matches?.('[data-born], [data-hour]')) savePerson();
+  });
+
+  // An exercise is dragged by its grip to another place in the session. The row follows the pointer
+  // and a line shows where it will land; the list itself is put in order when the row is let go.
+  page.addEventListener('pointerdown', e => {
+    const grip = e.target.closest?.('[data-grip]');
+    if (!grip || !state.edit || !P.days[state.tab]) return;
+    e.preventDefault();
+    const li = grip.closest('li'), items = [...li.parentNode.children], others = items.filter(x => x !== li), from = items.indexOf(li), y0 = e.clientY;
+    let to = from;
+    li.classList.add('drag'); document.body.classList.add('dragging');
+    const move = ev => {
+      li.style.transform = `translateY(${ev.clientY - y0}px)`;
+      to = others.filter(x => { const r = x.getBoundingClientRect(); return r.top + r.height / 2 < ev.clientY; }).length;
+      others.forEach((x, k) => { x.classList.toggle('drop-above', to !== from && k === to); x.classList.toggle('drop-below', to !== from && to === others.length && k === to - 1); });
+    };
+    const end = ev => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      document.body.classList.remove('dragging');
+      const ex = P.days[state.tab].exercises;
+      if (ev.type === 'pointerup' && to !== from) { ex.splice(to, 0, ...ex.splice(from, 1)); return commit(); }
+      li.classList.remove('drag'); li.style.transform = '';
+      others.forEach(x => x.classList.remove('drop-above', 'drop-below'));
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+
   page.addEventListener('mousemove', e => {
     const t = e.target, onBody = t.classList.contains('bm');
     const m = onBody ? t.dataset.m : t.closest('[data-muscle]')?.dataset.muscle || null;
@@ -1254,8 +1535,11 @@
     else if (!t.closest('.chart')) hideTip();
     const row = t.closest('[data-d][data-i]');
     setHoverEx(row ? { d: +row.dataset.d, i: +row.dataset.i } : null);
+    // an exercise of the library that could be added: the figures show the muscles it works
+    const peek = t.closest('[data-pick]')?.dataset.pick || null;
+    if (peek !== state.peek) { state.peek = peek; renderLegend(); paintBody(); }
   });
-  page.addEventListener('mouseleave', () => { setHoverMuscle(null); setHoverEx(null); hideTip(); });
+  page.addEventListener('mouseleave', () => { setHoverMuscle(null); setHoverEx(null); hideTip(); if (state.peek) { state.peek = null; renderLegend(); paintBody(); } });
 
   let resizeTimer;
   addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); }, 120); });
@@ -1265,14 +1549,21 @@
   // who the numbers are for
   $('who').textContent = `${PROFILE.name} profile: ${PERSON.sex ? `${PERSON.sex}, ` : ''}${AGE}`;
   $('who').title = `Weekly goal ${fmt(WEEK_MIN)} to ${fmt(WEEK_MAX)} sets per muscle, a full session is ${fmt(SESSION_CAP)} sets` +
-    (PROFILE.recovery === 1 ? '' : `, recovery times ×${PROFILE.recovery}`);
+    (PROFILE.recovery === 1 ? '' : `, recovery times ×${PROFILE.recovery}`) + '. Click to change who the numbers are for.';
 
   // what the check of data.js and user.js found
   if (problems.length) {
     const el = $('notice');
     el.hidden = false;
-    el.innerHTML = `<b>${problems.length} ${plural(problems.length, 'thing', 'things')} in ${window.WO_USER ? 'data.js or user.js' : 'data.js'} ${plural(problems.length, 'needs', 'need')} a look</b>` +
+    el.innerHTML = `<b>${problems.length} ${plural(problems.length, 'thing', 'things')} in ${window.WO_USER ? 'data.js or user.js' : 'data.js'}${kept || keptPerson ? ', or in what this browser keeps,' : ''} ${plural(problems.length, 'needs', 'need')} a look</b>` +
       `<ul>${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+  }
+  // the file's programs are not the ones the page's own were made from: the person chooses
+  if (STALE) {
+    const el = $('notice');
+    el.hidden = false;
+    el.insertAdjacentHTML('beforeend', `<div class="n-stale"><b>The programs in ${FILE} have changed since you changed them on this page</b>` +
+      `<p class="e-acts"><span>The page shows the ones kept in this browser.</span><button data-stale="page">Keep these</button><button data-stale="file">Use the ones in ${FILE}</button></p></div>`);
   }
   if (!PROGRAMS.length) { $('notice').hidden = false; $('notice').innerHTML = '<b>There are no programs</b><ul><li>Add at least one to PROGRAMS, in user.js or data.js.</li></ul>'; return; }
 
