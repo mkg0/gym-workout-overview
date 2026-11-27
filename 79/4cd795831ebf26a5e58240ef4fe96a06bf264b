@@ -1,0 +1,36 @@
+styles.css
+  s_5ddb7f9dfd61d1::t_438c6caaa97c82 77
+  s_5ddb7f9dfd61d1::t_28c110920c180c 45-46,58-76,78-80,196-223,227-228
+  s_5ddb7f9dfd61d1::t_f675c0cf0e53ab 224-226
+index.html
+  s_5ddb7f9dfd61d1::t_d3f798b9cc4ae6 21-22,24-25,34-36
+  s_5ddb7f9dfd61d1::t_ce0cb2a3c7d72a 37
+project.md
+  s_5ddb7f9dfd61d1::t_0111e4548db1a6 50-52,61-83,325,349-353,422
+  s_5ddb7f9dfd61d1::t_a96d3754614c83 369,372
+app.js
+  s_5ddb7f9dfd61d1::t_f675c0cf0e53ab 455
+  s_5ddb7f9dfd61d1::t_28c110920c180c 1317-1320,1330
+  s_5ddb7f9dfd61d1::t_6ce5d93875b193 9-23,133-134,142-152,243-245,263,289,304,308,310
+  s_5ddb7f9dfd61d1::t_3062ea603be541 401-404,406-421,428,432-454,456-459,468,472,475-477,480,482-483,486
+  s_5ddb7f9dfd61d1::t_d3f798b9cc4ae6 881,1224,1230,1237-1238,1241-1246,1249-1316,1321-1329,1331-1347,1349,1353,1356-1422,1481-1527,1538-1540,1542,1552,1558,1561-1567
+  s_5ddb7f9dfd61d1::t_6e84e0818f3bb4 879
+README.md
+  s_5ddb7f9dfd61d1::t_0111e4548db1a6 41-43,62-70,79-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "794cd795831ebf26a5e58240ef4fe96a06bf264b",
+  "prompts": {},
+  "sessions": {
+    "s_5ddb7f9dfd61d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52ff6309-a96a-4618-9aa7-0ee3d6ade596",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
