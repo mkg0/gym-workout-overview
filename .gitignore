@@ -1,0 +1,16 @@
+# your own program and profile (see user.example.js)
+user.js
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+
+# assistant and tool settings kept per machine
+.claude/
+
+# the 3D model and the renders made from it when rebuilding the figures (see tools/body/bake.py)
+*.glb
+ecorche.structures.json
+tools/body/out/
+tools/body/__pycache__/

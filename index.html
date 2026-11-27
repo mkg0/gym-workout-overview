@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap">
+<!-- The page's own files are asked for afresh on every load, so an edit to data.js or user.js (or to the code)
+     always shows on reload instead of an older copy the browser has kept. -->
+<script>window.WO_FRESH = '?t=' + Date.now(); document.write('<link rel="stylesheet" href="styles.css' + WO_FRESH + '">');</script>
+<noscript><link rel="stylesheet" href="styles.css"></noscript>
+</head>
+<body>
+
+<div class="page" id="page">
+
+  <header class="mast">
+    <h1>Workout overview</h1>
+    <div class="mast-r">
+      <span class="who" id="who"></span>
+      <label class="pick"><span>Program</span><select id="program"></select></label>
+      <!-- the week as text, for an AI assistant to review -->
+      <span class="export">
+        <button class="btn" id="export" title="Copy this program’s week as text, to give to an AI assistant for a review">Export</button>
+        <span class="export-note" id="export-note" role="status" hidden><span id="export-said"></span> <a id="export-file">Save as a file</a></span>
+      </span>
+    </div>
+  </header>
+
+  <!-- what the check of data.js and user.js found, if anything -->
+  <div class="notice" id="notice" role="status" hidden></div>
+
+  <!-- The week across the top; under it the day, the figures, and the day's exercises. -->
+  <section class="hero" id="hero">
+    <nav class="days" id="days" aria-label="Days of the program"></nav>
+    <div class="sum" id="summary"></div>
+    <div class="stage" id="stage">
+      <div class="figs">
+        <figure><svg id="body-front" class="body" role="img" aria-label="Body, front view"></svg><figcaption>Front</figcaption></figure>
+        <figure><svg id="body-back" class="body" role="img" aria-label="Body, back view"></svg><figcaption>Back</figcaption></figure>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <!-- the day's exercises; a selected muscle opens its sheet here instead -->
+    <div class="panel"><aside id="side"></aside><div class="sheet" id="muscle" hidden></div></div>
+  </section>
+
+  <!-- Analysis -->
+  <section class="analysis" id="analysis">
+    <div class="sec" id="notes"></div>
+    <div class="sec two">
+      <div id="volume"></div>
+      <div id="recovery"></div>
+    </div>
+  </section>
+
+  <footer class="credit">
+    Body figures traced from <a href="https://github.com/Charleeh/ecorche">Écorché</a>, CC BY-SA 4.0, and shared under the
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/">same licence</a>. Based on BodyParts3D, © The Database Center for
+    Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0.
+  </footer>
+
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+  // user.js is a person's own data and may not be there: the page then runs on what data.js starts with
+  for (const file of ['data.js', 'user.js', 'body.js', 'app.js']) {
+    const s = document.createElement('script');
+    s.src = file + WO_FRESH; s.async = false;   // in order
+    document.body.append(s);
+  }
+</script>
+</body>
+</html>

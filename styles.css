@@ -1,0 +1,450 @@
+/* One pale ground with nothing drawn around the content: no panels, bands or rules between rows.
+   The figures float in a soft violet glow; type is thin and large. Load runs from a blush to red and
+   nothing else uses it (a deep maroon = over the limit); violet marks the muscles an exercise
+   works. The only shapes are the controls, and they are pills. */
+:root {
+  color-scheme: light;
+  --ground: #f4f3f7;
+  --text: #17151f;
+  --muted: rgba(23, 21, 31, 0.56);
+  --hair: rgba(23, 21, 31, 0.09);
+  --wash: rgba(23, 21, 31, 0.05);   /* hover, and the target zone in charts */
+  --edge: rgba(23, 21, 31, 0.16);   /* outline of a control */
+
+  /* These are also read by app.js, for the figures and the charts. */
+  --rest: #e8e6ed;        /* a muscle with no load */
+  --none: #b4b1c0;        /* stripes of a muscle that is not trained in the week */
+  /* load: five steps for the figures, from a blush (nothing) to red (the full amount); the red is
+     also the tone for charts */
+  --r1: #f9ddd3; --r2: #f8b6a1; --r3: #f48a6d; --r4: #ec5840; --r5: #e0241c;
+  --load: #e0241c;
+  --soft: #f3a797;        /* indirect sets */
+  --over: #6a0a10;        /* over the limit */
+  --good: #12b383;        /* the recommended range of a reading, and a reading inside it */
+  /* the other steps of "how intense it is", from easy to too much, around that green */
+  --cool: #62b4f4; --warm: #f6b43f; --hot: #ee5c47;
+  /* the muscles an exercise works: violet for the primary ones; blue for the ones that help, a full blue
+     for a strong secondary and a pale one for a secondary. On the shaded figures two violets one step
+     apart look alike; a step in hue holds. */
+  --primary: #6a3df5; --strong: #4f93f5; --secondary: #aacdfb;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+body { background: var(--ground); color: var(--text); font: 400 16px/1.5 Outfit, system-ui, sans-serif; padding: 26px 48px 110px; }
+button, select { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+ul, ol { list-style: none; }
+.page { max-width: 1480px; margin: 0 auto; }
+b, strong { font-weight: 500; }
+.fig { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ---- title and program ---- */
+.mast { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 24px; }
+.mast h1 { font-size: 17px; font-weight: 500; }
+.mast-r { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 30px; }
+.who { font-size: 14px; color: var(--muted); cursor: default; }
+.pick { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.pick select { appearance: none; -webkit-appearance: none; padding: 6px 22px 6px 0; font-size: 15px; font-weight: 500; color: var(--text);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2317151f' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 2px center; }
+/* export: the button, and the line that says what it did */
+.export { position: relative; }
+.export-note { position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; padding: 8px 15px 9px; border-radius: 16px; font-size: 13px; white-space: nowrap;
+  background: var(--text); color: var(--ground); box-shadow: 0 0 0 2px var(--ground), 0 16px 40px rgba(40, 20, 100, 0.2); }
+.export-note[hidden] { display: none; }
+.export-note a { margin-left: 8px; color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.export-note a:focus-visible { outline-color: var(--secondary); }
+
+/* what the check of data.js found */
+.notice { margin-top: 20px; font-size: 14px; }
+.notice[hidden] { display: none; }
+.notice b { display: flex; align-items: center; gap: 8px; }
+.notice b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--over); }
+.notice ul { margin: 4px 0 0 17px; color: var(--muted); }
+
+/* ---- top section: the week as a line of pills, then the day, the figures, the exercises ---- */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "days days days" "sum stage panel"; gap: 30px 44px; align-items: start; margin-top: 14px; }
+/* a muscle's sheet is open: it takes the place of the exercises */
+.hero.detail #side { display: none; }
+
+.days { grid-area: days; display: flex; justify-content: center; gap: 4px; }
+.day { display: block; padding: 7px 18px 9px; border-radius: 999px; text-align: center; white-space: nowrap; }
+.d-wd { display: block; font-size: 11.5px; color: var(--muted); }
+.d-name { display: block; font-size: 15px; font-weight: 500; line-height: 1.2; }
+.day.rest .d-name { font-weight: 300; color: var(--muted); }
+.day:hover { background: var(--wash); }
+.day[aria-current="true"] { background: var(--text); color: var(--ground); }
+.day[aria-current="true"] .d-wd, .day[aria-current="true"].rest .d-name { color: rgba(244, 243, 247, 0.66); }
+.day.week { margin-left: 16px; }
+
+/* ---- day summary ---- */
+.sum { grid-area: sum; min-width: 0; padding-top: 64px; }
+.s-day { font-size: 15px; color: var(--muted); }
+.s-title { margin: 6px 0 22px; font-size: clamp(54px, 5.6vw, 92px); font-weight: 200; line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
+.s-lede { font-size: 16px; color: var(--muted); max-width: 30ch; }
+.s-stats { display: flex; gap: 38px; margin-top: 36px; }
+.s-stats dt { font-size: 42px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
+.s-stats dd { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.s-stats .warn dt { color: var(--over); }   /* the same colour as an overloaded muscle */
+
+/* ---- the figures ----
+   Each muscle is a flat tone under a shaded render of the model, which gives it form. */
+.stage { grid-area: stage; position: relative; padding-top: 6px;
+  background: radial-gradient(closest-side at 50% 40%, rgba(122, 85, 255, 0.3), rgba(255, 150, 205, 0.14) 56%, rgba(244, 243, 247, 0)); }
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.figs figure { min-width: 0; }
+.figs figcaption { margin-top: 6px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.body { display: block; width: 100%; height: auto; max-height: 640px; overflow: visible; isolation: isolate; filter: drop-shadow(0 20px 26px rgba(70, 40, 160, 0.17)); }
+.body path { fill-rule: evenodd; stroke-linejoin: round; }
+.b-base { fill: #fbfafc; }
+.b-rest, .rm { fill: var(--rest); stroke: rgba(40, 30, 80, 0.17); stroke-width: 0.25; }
+.b-shade { mix-blend-mode: multiply; }
+.b-line { fill: none; stroke: rgba(40, 30, 80, 0.11); stroke-width: 0.25; }
+.b-sil { fill: none; stroke: rgba(40, 30, 80, 0.36); stroke-width: 0.4; }
+.b-base, .b-rest, .rm, .b-shade, .b-line, .b-sil { pointer-events: none; }
+.bm { fill: transparent; stroke: transparent; stroke-width: 1.1; cursor: pointer; }
+.bm.sel { stroke: var(--text); stroke-width: 1.8; }
+
+/* ---- the scale under the figures ---- */
+.legend { max-width: 430px; margin: 18px auto 0; }
+.lg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 26px; margin-bottom: 8px; }
+.lg-head b { font-size: 15px; line-height: 1.15; }
+.lg-note { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+/* after the session (the default) or before it */
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--edge); border-radius: 999px; }
+.seg button { padding: 2px 9px 3px; border-radius: 999px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--text); color: var(--ground); }
+.lg-scale { display: grid; grid-template-columns: 1fr 54px; gap: 4px 9px; }
+.lg-ramp, .lg-over { display: block; height: 6px; border-radius: 999px; }
+/* ticks sit under their place on the strip; the first and last are kept inside its ends */
+.lg-ticks { position: relative; display: block; height: 18px; font-size: 12px; color: var(--muted); }
+.lg-ticks span { position: absolute; top: 0; transform: translateX(-50%); }
+.lg-ticks span:first-child { transform: none; }
+.lg-ticks span:last-child:not(:first-child) { transform: translateX(-100%); }
+.lg-roles { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.lg-roles li { display: flex; align-items: center; gap: 8px; }
+.lg-chip { display: block; width: 12px; height: 12px; border-radius: 50%; }
+.lg-chip.hatch { background: repeating-linear-gradient(135deg, var(--rest) 0 2px, var(--none) 2px 4px); }
+.lg-none { margin-top: 10px; }
+
+/* the key for the muscles of the exercise shown: primary ones are violet, strong secondary ones blue,
+   secondary ones a pale blue */
+.lg-chip.k0 { background: var(--rest); }
+.lg-chip.k1 { background: var(--primary); }
+.lg-chip.k2 { background: var(--secondary); }
+.lg-chip.k3 { background: var(--strong); }
+
+/* ---- the muscle under the pointer: it keeps its colour while the others wash out a little ---- */
+.rm { transition: fill 0.16s ease-out, opacity 0.16s ease-out; }
+.hovering .rm:not(.hov) { opacity: 0.55; }
+
+/* ---- exercises ---- */
+.panel { grid-area: panel; min-width: 0; padding-top: 64px; }
+.x-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 6px; }
+.x-head h3 { font-size: 15px; font-weight: 500; }
+.x-head span { font-size: 13.5px; color: var(--muted); }
+/* a row's hover shape reaches past the column on both sides, so its text stays on the column's edge */
+.xrow { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 10px; width: calc(100% + 28px); margin: 0 -14px; padding: 10px 14px 11px; border-radius: 18px; }
+.x-no { font-size: 14px; font-weight: 300; line-height: 1.6; color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-main { grid-row: span 2; }
+.x-main b { display: block; font-size: 16.5px; line-height: 1.2; }
+.x-m { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.x-prim { color: var(--text); }
+.x-mid { color: color-mix(in srgb, var(--text) 80%, transparent); }   /* strong secondary: between the two */
+.x-sets { font-size: 14px; line-height: 1.3; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.x-held { grid-column: 3; justify-self: end; font-size: 11.5px; font-weight: 500; color: var(--primary); }
+.xrow:hover, .xrow.held { background: var(--wash); }
+.xrow.dim { opacity: 0.35; }
+/* the rest time of the exercise that is held */
+/* sets, reps and rest of the held exercise: three cells in one row, which wraps only where the list is narrow */
+.x-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 2px 0 10px 30px; font-size: 13px; color: var(--muted); }
+.x-cell { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.x-cell > span { margin-right: 2px; }
+.x-edit b { min-width: 2ch; text-align: center; font-size: 14px; color: var(--text); }
+.x-pause b { min-width: 3.6ch; }
+.x-edit button { width: 26px; height: 26px; border: 1px solid var(--edge); border-radius: 999px; text-align: center; line-height: 1; color: var(--text); }
+.x-edit button:hover, .x-all button:hover { border-color: var(--text); }
+.x-edit input { width: 7.5ch; height: 26px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 999px; background: none; font: inherit; font-size: 14px; font-weight: 500; text-align: center; color: var(--text); }
+.x-edit input:hover, .x-edit input:focus { border-color: var(--text); }
+.x-all { padding: 0 0 12px 30px; font-size: 12.5px; line-height: 24px; color: var(--muted); }
+.x-all button { height: 24px; margin-left: 6px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 999px; font-size: 12px; line-height: 1; }
+.xrow [data-m].on { background: var(--load); box-shadow: 0 0 0 2px var(--load); border-radius: 4px; color: var(--text); }
+/* week plan: one row per day, with a bar for the size of its session */
+.xrow.wk { grid-template-columns: 38px minmax(0, 1fr) auto; align-items: baseline; padding: 8px 14px 9px; }
+.xrow.wk .x-no { font-size: 13px; font-weight: 400; line-height: 1.5; }
+.xrow.wk .x-main { grid-row: auto; }
+.xrow.rest b { color: var(--muted); }
+.x-bar { grid-column: 2 / -1; display: block; height: 3px; margin-top: 4px; background: var(--hair); border-radius: 999px; }
+.x-bar i { display: block; height: 100%; background: var(--load); border-radius: 999px; }
+.xrow.rest .x-bar { visibility: hidden; }
+.x-hint { margin-top: 14px; font-size: 13px; color: var(--muted); max-width: 44ch; text-wrap: pretty; }
+.x-rest { margin-top: 14px; font-size: 20px; font-weight: 300; line-height: 1.4; max-width: 44ch; text-wrap: pretty; }
+
+/* ================= analysis: open sections under large thin headings ================= */
+.analysis, .sheet { font-size: 15px; }
+.analysis { margin-top: 110px; }
+.sec { padding-bottom: 96px; }
+.sec.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 80px; align-items: start; }
+.sec-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 18px; }
+.sec-head h2 { font-size: 42px; font-weight: 200; line-height: 1.04; letter-spacing: -0.035em; }
+.sec-head h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.take { margin-top: 12px; font-size: 17px; line-height: 1.45; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
+.analysis h3, .sheet h3 { display: flex; align-items: baseline; gap: 10px; font-size: 15.5px; font-weight: 500; line-height: 1.2; }
+.analysis h3 small, .analysis h3 .fig, .sheet h3 small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
+.dot.over { background: var(--over); }
+.dot.good { background: var(--good); }
+.dot.low { background: none; border: 2px solid var(--text); }
+.dot.none { background: none; border: 2px dotted var(--text); }
+.btn { padding: 5px 15px 6px; border: 1px solid var(--edge); border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.btn:hover { background: var(--text); color: var(--ground); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 14px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 7px; }
+.key i { display: block; width: 16px; height: 8px; border-radius: 999px; }
+.key svg { display: block; }
+.k-d { background: var(--load); }
+.k-i { background: var(--soft); }
+.k-o { background: var(--over); }
+.key i.k-z { height: 14px; border-radius: 3px; background: var(--wash); border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); }
+
+/* small bars used in lists */
+.n-bar { display: block; height: 3px; background: var(--hair); border-radius: 999px; overflow: hidden; }
+.n-bar i { display: block; height: 100%; background: var(--load); border-radius: 999px; }
+.n-bar i.ov { background: var(--over); }
+.n-bar i.soft { background: var(--soft); }
+.n-bar.ink i { background: var(--text); }
+
+/* ---- the day block: three readings side by side, then the muscles, folded away ---- */
+.day-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 52px; margin-top: 40px; }
+/* the readings share their rows: heading, figure, drawing and text start level across the columns */
+.dp { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; align-content: start; min-width: 0; }
+.dp > * { min-width: 0; }
+.dp-draw > .sc:first-child, .dp-draw > .swarm { margin-top: 44px; }   /* room for the bars of one reading, kept in all four */
+.dp .t-big { flex-wrap: wrap; }
+.dp .t-big { margin-top: 16px; font-size: 60px; }
+.dp .t-big span { font-size: 16px; }
+.dp-text { margin-top: 16px; max-width: 42ch; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.dp h3 { flex-wrap: wrap; gap: 4px 14px; }
+.analysis h3 .status { font-size: 13px; color: var(--muted); }
+.dp .dp-text { margin-top: 8px; }
+/* One scale for the three readings: a line cut into zones, the recommended one in the "good"
+   colour, and a marker where this session sits. */
+.sc { position: relative; display: block; height: 18px; margin-top: 26px; }
+.sc i { position: absolute; top: 6px; height: 6px; }
+.sc i::before { content: ""; position: absolute; inset: 0 1.5px; border-radius: 999px; background: rgba(23, 21, 31, 0.13); }
+.sc i:first-child::before { left: 0; }
+.sc i:last-of-type::before { right: 0; }
+.sc i.good::before { background: var(--good); }
+.sc i.rise::before { background: linear-gradient(90deg, rgba(23, 21, 31, 0.13), var(--good) var(--at, 50%)); }   /* no edge: the colour rises to the mark */
+.sc i.cool::before { background: var(--cool); }
+.sc i.warm::before { background: var(--warm); }
+.sc i.hot::before { background: var(--hot); }
+.sc b { position: absolute; top: 0; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px var(--ground); }
+/* the same scale, small, inside a row */
+.sc.sm { height: 12px; margin-top: 0; }
+.sc.sm i { top: 4px; height: 4px; }
+.sc.sm b { width: 12px; height: 12px; margin-left: -6px; box-shadow: 0 0 0 2px var(--ground); }
+.sc.sm b.in { background: var(--good); }   /* small, the marker would hide the zone it is in */
+/* the numbers at the ends of its zones, or the name and range of every step */
+.sc-ticks { min-height: 36px; margin-top: 10px; font-size: 12.5px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sc-ticks { position: relative; display: block; }
+.sc-ticks span { position: absolute; top: 0; white-space: nowrap; }
+/* what a session's effect is made of: one dot per muscle it trains directly, above the line */
+.swarm { position: relative; z-index: 1; display: block; height: 0; }   /* its lower edge is the top of the scale below */
+.swarm button { position: absolute; width: 9px; height: 3px; margin-left: -4.5px; padding: 0; border-radius: 999px; background: color-mix(in srgb, var(--good) var(--c, 100%), rgba(23, 21, 31, 0.42)); transition: transform 0.12s; }   /* the colour the line has under it */
+.swarm button::after { content: ""; position: absolute; inset: -1px; }
+.swarm button:hover, .swarm button:focus-visible { z-index: 1; background: var(--text); transform: scaleX(1.5); }
+.swarm button.warm { background: var(--warm); }
+.swarm button.hot { background: var(--hot); }
+.swarm + .sc { margin-top: 0; }
+/* body fatigue: this session's piece of the week's curve */
+#day-body .c-tick { font-size: 12.5px; font-weight: 400; }   /* as the words under the other readings' lines */
+.key.mkey { margin: -12px 0 0; gap: 4px 14px; font-weight: 400; }
+.key.mkey i { width: 8px; height: 8px; border-radius: 50%; }
+.key.mkey i.k-p { width: 9px; height: 3px; border-radius: 999px; background: var(--good); }
+.key.mkey i.k-s { width: 11px; height: 11px; background: var(--text); }
+.key i.k-p { background: rgba(23, 21, 31, 0.45); }
+.key i.k-w { background: var(--warm); }
+.key i.k-h { background: var(--hot); }
+/* the muscles: a heading that opens a row per muscle */
+.fold { margin-top: 56px; }
+.fold h3 button { display: inline-flex; align-items: baseline; gap: 10px; padding: 6px 0; font: inherit; color: inherit; }
+.fold h3 small { transition: color 0.16s ease-out; }
+.fold h3 button:hover small { color: var(--text); }
+.chev { align-self: center; margin-left: 2px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform 0.16s ease-out; }
+[aria-expanded="true"] .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chev, .fold h3 small { transition: none; } }
+#day-rows[hidden] { display: none; }
+.mt { max-width: 780px; margin-top: 12px; }
+.mt-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 48px; align-items: center; gap: 16px; width: 100%; padding: 6px 0; font-size: 14.5px; }
+button.mt-row:hover { background: var(--wash); }
+.mt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-bar { position: relative; display: flex; height: 6px; background: var(--hair); border-radius: 999px; }
+.mt-bar i { display: block; height: 100%; background: var(--load); }
+.mt-bar i.was { background: var(--soft); border-radius: 999px 0 0 999px; }
+.mt-bar i.ov { background: var(--over); }
+.mt-bar i:last-of-type { border-radius: 0 999px 999px 0; }
+.mt-bar b { position: absolute; top: -5px; bottom: -5px; width: 1.5px; background: var(--text); }
+.mt-val { text-align: right; font-size: 13px; }
+.mt-key { margin: 14px 0 0; }
+/* the two states of the body-fatigue curve, as pieces of its line, and the end of a piece that the next session cuts short */
+.key i.k-l1, .key i.k-l2, .key i.k-l3 { height: 6px; }
+.key i.k-l1 { background: linear-gradient(90deg, var(--load), var(--r3)); }
+.key i.k-l2 { background: var(--good); }
+.key i.k-l3 { background: linear-gradient(90deg, var(--load), var(--warm)); }
+.key i.k-m { width: 1.5px; height: 14px; border-radius: 0; background: var(--text); }
+
+/* notes */
+.n-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 44px; align-items: start; }
+.n-list h3 { justify-content: space-between; }
+.hint { margin: 2px 0 8px; font-size: 12.5px; color: var(--muted); }
+.n-list button { display: grid; grid-template-columns: minmax(0, 1fr) 64px 58px; align-items: center; gap: 10px; width: 100%; padding: 5px 0; font-size: 14.5px; }
+.n-list button:hover { background: var(--wash); }
+.n-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.n-val { grid-column: 3; text-align: right; font-size: 13px; }
+.n-none { padding: 6px 0; color: var(--muted); font-weight: 500; }
+
+/* weekly volume */
+.vchart { --c1: 166px; --c3: 40px; --c4: 96px; --gap: 12px; }
+.v-row { display: grid; grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3) var(--c4); column-gap: var(--gap); align-items: center; height: 28px; position: relative; cursor: pointer; }
+.v-row:not(.v-axis):hover { background: var(--wash); }
+.v-who { display: flex; align-items: center; min-width: 0; height: 100%; }
+.v-name { flex: 1; min-width: 0; height: 100%; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the star that marks a muscle as a target for growth: an outline until it is set */
+.v-star { flex: none; display: grid; place-items: center; width: 24px; height: 100%; margin-left: -5px; color: var(--edge); }
+.v-star svg, .k-star svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.v-row:hover .v-star, .v-star:focus-visible { color: var(--muted); }
+.v-star:hover { color: var(--text); }
+.v-star[aria-pressed="true"], .k-star svg { color: var(--text); }
+.v-star[aria-pressed="true"] svg, .k-star svg { fill: currentColor; }
+.v-row.v-last { margin-bottom: 12px; }
+.key .k-star { gap: 5px; }
+.v-row.sel .v-name { font-weight: 500; }
+.v-row.sel::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; background: var(--load); border-radius: 3px; }
+.v-bar { display: flex; height: 6px; }
+.v-bar i { display: block; flex: none; height: 100%; box-sizing: border-box; border-right: 2px solid var(--ground); }
+.v-bar i:first-child { border-radius: 999px 0 0 999px; }
+.v-bar i:last-child { border-right: 0; border-radius: 0 999px 999px 0; }
+.v-bar i:only-child { border-radius: 999px; }
+/* direct sets take the tone of the upper limit in the body-fatigue chart; indirect sets are the same
+   tone as an outline with nothing inside, so the direct sets lead */
+.v-bar .d { background: var(--hot); }
+.v-bar .i, .key i.k-b { background: none; box-shadow: inset 0 0 0 1.5px var(--hot); }
+#volume .key i.k-h, .key i.k-b { height: 6px; }   /* both swatches as thick as the bars */
+.v-bar .ov { background: var(--over); }
+.v-val { text-align: right; font-size: 13.5px; }
+.v-note { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.v-axis { height: 24px; cursor: default; align-items: end; }
+.v-ticks { position: relative; height: 18px; }
+.v-ticks span { position: absolute; bottom: 3px; transform: translateX(-50%); font-size: 11.5px; font-weight: 500; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.v-ticks span:first-child { transform: none; }
+.v-unit { font-size: 11.5px; color: var(--muted); text-align: right; padding-bottom: 3px; }
+.v-rows { position: relative; padding: 4px 0; }
+.v-grid { position: absolute; top: 0; bottom: 0; left: calc(var(--c1) + var(--gap)); right: calc(var(--c3) + var(--c4) + 2 * var(--gap)); pointer-events: none; }
+.v-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hair); }
+.v-grid b { position: absolute; top: 0; bottom: 0; background: var(--wash); }
+
+/* charts through the week */
+.chart { display: block; overflow: visible; fill: var(--text); font-variant-numeric: tabular-nums; }
+.c-grid { stroke: var(--hair); stroke-width: 1; }
+.c-axis { stroke: rgba(23, 21, 31, 0.22); stroke-width: 1; }
+.c-cap { stroke: var(--text); stroke-width: 1; stroke-dasharray: 4 4; }
+.c-band { fill: var(--wash); }
+.c-good { fill: var(--good); }                /* the recommended range, on the axis */
+.c-zone { fill: rgba(23, 21, 31, 0.13); }     /* the rest of the axis */
+.c-goal { stroke: var(--good); stroke-width: 1; opacity: 0.55; }
+.c-hot { fill: var(--hot); }                  /* past the upper limit */
+.c-limit { stroke: var(--hot); stroke-width: 1; opacity: 0.7; }
+.c-ready { fill: var(--good); stroke: var(--ground); stroke-width: 2; }   /* the body is ready for a session again */
+.c-tick, .c-day, .c-note { font-size: 11.5px; font-weight: 500; fill: var(--muted); }
+.c-day.cur { font-weight: 700; fill: var(--text); }
+.c-val { font-size: 13px; font-weight: 500; }
+.c-note.on { fill: var(--text); }
+/* labels beside a point keep clear of the lines they sit on */
+.c-val, .c-note { paint-order: stroke; stroke: var(--ground); stroke-width: 3.5px; stroke-linejoin: round; }
+.c-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.c-xh { stroke: var(--text); stroke-width: 1; }
+.c-dot { fill: var(--ground); stroke: var(--text); stroke-width: 2; }
+/* large figures with a line of explanation */
+.tiles { display: grid; gap: 14px 44px; }
+.tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 26px; }
+.tile { min-width: 0; padding-top: 12px; }
+.t-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 9px; font-size: 44px; font-weight: 200; line-height: 1.05; letter-spacing: -0.03em; }
+.t-big span { font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.t-sub { margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.meter { position: relative; display: block; height: 5px; margin: 3px 0 8px; max-width: 240px; background: var(--hair); border-radius: 999px; overflow: hidden; }
+.meter i { position: absolute; top: 0; bottom: 0; left: 0; }
+.meter .zone { background: rgba(23, 21, 31, 0.14); }
+.meter .fill { background: var(--load); }
+.meter .fill.ov { background: var(--over); }
+
+/* whole-body recovery */
+h3 + .key { margin: 6px 0 2px; }
+
+/* one muscle: opens beside the figures, in place of the exercises */
+.sheet[hidden] { display: none; }
+.sheet .sec-head { align-items: center; margin-bottom: 8px; }
+.sheet .sec-head h2 { font-size: 40px; }
+.sheet .take { margin-top: 0; font-size: 15px; }
+.sheet .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 30px; margin-top: 16px; }
+.sheet .tile { padding-top: 8px; }
+.sheet .t-big { font-size: 32px; }
+.sheet .t-big span { font-size: 13px; }
+.sheet h3 { margin: 24px 0 8px; }
+.hits li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 70px 36px; align-items: center; gap: 12px; padding: 7px 0; }
+.h-day { font-size: 12px; color: var(--muted); }
+.h-name { font-size: 14.5px; line-height: 1.25; }
+.h-name small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.h-val { text-align: right; font-size: 13px; }
+
+.credit { margin-top: 90px; padding-top: 10px; font-size: 12px; color: var(--muted); }
+.credit a { color: inherit; }
+
+/* pointer tag */
+.tip { position: fixed; z-index: 10; pointer-events: none; max-width: 290px; padding: 11px 15px 12px; border-radius: 16px; background: var(--text); color: var(--ground); box-shadow: 0 16px 40px rgba(40, 20, 100, 0.2); }
+.tip b { display: block; margin-bottom: 2px; font-size: 14px; line-height: 1.15; }
+.tip span { display: block; font-size: 12px; font-weight: 500; line-height: 1.45; font-variant-numeric: tabular-nums; }
+
+/* ---- wide windows ---- */
+@media (min-width: 1121px) {
+  /* the figures stay in view while a long sheet scrolls past */
+  .stage { position: sticky; top: 14px; }
+}
+
+/* ---- smaller screens ---- */
+@media (max-width: 1180px) {
+  .sec.two { grid-template-columns: minmax(0, 1fr); }
+  .n-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 64px; }
+}
+@media (max-width: 1120px) {
+  body { padding: 22px 28px 90px; }
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "days days" "stage stage" "sum panel"; }
+  .days { flex-wrap: wrap; }
+  .sum, .panel { padding-top: 0; }
+}
+@media (max-width: 1040px) {
+  .day-parts { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .sc, .sc-ticks, .swarm, #day-body { max-width: 480px; }
+}
+@media (max-width: 760px) {
+  body { padding: 16px 16px 80px; }
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "days" "stage" "sum" "panel"; }
+  .day { padding: 6px 12px 7px; }
+  .day.week { margin-left: 0; }
+  .analysis { margin-top: 72px; }
+  .sec { padding-bottom: 64px; }
+  .sec-head h2 { font-size: 32px; }
+  .n-grid { grid-template-columns: minmax(0, 1fr); }
+  .sec-head { flex-wrap: wrap; }
+  .day-parts { margin-top: 30px; }
+  .dp .t-big { font-size: 48px; }
+  .fold { margin-top: 44px; }
+  .fold h3 button { flex-wrap: wrap; text-align: left; }
+  .mt-row { grid-template-columns: 124px minmax(0, 1fr) 40px; gap: 10px; }
+  .vchart { --c1: 140px; --c4: 0px; --gap: 8px; }
+  .v-note { display: none; }
+  .v-name { font-size: 13px; }
+  .tiles.three { grid-template-columns: minmax(0, 1fr); }
+}

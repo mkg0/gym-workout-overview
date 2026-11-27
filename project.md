@@ -1,0 +1,396 @@
+# Workout Overview
+
+A browser page that shows how a weekly training program loads each muscle. You
+pick a program, pick a day (or the whole week), and a front and back body map
+shows how tired every muscle is.
+
+It is plain HTML, CSS and JavaScript. There is no build step and no server:
+open `index.html` in a browser.
+
+## What it is for
+
+The app answers five questions about a program:
+
+1. **Which exercise affects which muscle, and how much?**
+2. **How does tiredness build up between sessions?**
+3. **What is the overall hit on each muscle across the week?**
+4. **Is any muscle overtrained?** (judged by sets)
+5. **Is any muscle not trained at all?**
+
+Everything on the page exists to answer one of these. Anything that does not
+should be left out.
+
+## Focus points
+
+- **The body is the main thing.** The front and back figures carry the answer;
+  the exercise list and charts around them are supporting detail.
+- **Simple to use.** One program selector, one row of days, the figures, and
+  the day's exercises. Analysis sits below, out of the way.
+- **Sets are the unit.** Load is counted in sets, not weight or reps, so a
+  program can be judged before any training data exists.
+- **Accumulation matters as much as the single day.** A day view shows that
+  day's work plus whatever is left over from earlier sessions.
+- **Extremes must be obvious.** Overtrained and untrained muscles stand out on
+  the figures and are also listed in words.
+- **Detail where it counts.** Muscle groups are split where training differs:
+  three delt heads, upper and lower chest, upper and mid/lower traps, lower back
+  separate from lats, adductors separate from quads.
+- **Say what the data shows.** Each analysis section opens with a sentence
+  stating its finding, so the charts do not have to be decoded first.
+
+## Features
+
+### Profile
+- The numbers are set for one person: their sex and birth year (or age) are
+  in `user.js`, or the default person in `data.js` is used. The page works out
+  their age and picks the profile for it.
+- A profile sets the weekly goal, the weekly upper limit, the size of a full
+  session and how long muscles take to recover.
+- The page shows which profile is in use.
+
+### Program and day selection
+- Program selector.
+- One entry per day, Monday to Sunday, each with its number of sets. Rest days
+  are included: they show the fatigue still left from earlier sessions and name
+  the next session.
+- A **Week** entry that sums every training day. The page opens on it.
+
+### Day summary
+- The selected day's name, with its number of sets, exercises, minutes and
+  overloaded
+  muscles. For the week: total sets, muscles over the upper limit and untrained
+  muscles.
+- A scale explaining how fatigue is shown on the figures.
+
+### Body figures
+- Front and back figures with 19 muscle regions, traced from a real anatomical
+  model.
+- **Day view:** each muscle shows its fatigue right after that day's workout,
+  as a share of a full session's load.
+- **Before the session:** on a training day a switch shows the fatigue each
+  muscle carries into the session instead. Every day opens on "after the
+  session" again.
+- **Week view:** each muscle shows its effective sets for the week. The tone
+  keeps deepening from the weekly goal to the upper limit, so a muscle just at
+  its goal can be told from one close to the limit. One past the upper limit
+  is marked as over.
+- A muscle the program never trains is told apart from one that is trained
+  but rested, in both views.
+- Point at a muscle for its numbers; click it to open its detail.
+
+### Exercises
+- The selected day's exercises: name, sets × reps, and the muscles worked,
+  split into primary, strong secondary and secondary.
+- **Point at an exercise** and the figures show only the muscles it works,
+  the three levels told apart.
+- **Click an exercise** to hold that view; click again to release it. This also
+  works from the keyboard.
+- **Sets, reps and rest belong to the exercise**, so they are the same on
+  every day it is in, unless a day gives its own in the program. An exercise that gives none takes the usual 3 × 8–15 and
+  2 minutes of rest.
+- **Changing them on the page:** while an exercise is held, its sets (one at a
+  time), its reps (typed in) and its rest between sets (in 15-second steps)
+  can be changed, or all three reset at once. A change holds on every day the exercise is in, is
+  kept in the browser, and everything on the page follows it: the figures, the
+  weekly sets, the session's length and the export.
+- **Session length:** each session shows about how long it takes, worked out
+  from its sets and rest times.
+- **Point at a muscle** and the exercises that do not hit it fade, while its
+  name is marked in the ones that do.
+- In the Week view there is a week plan with one line per day, showing the size
+  of each session; click a line to go to that day.
+
+### One muscle
+Opens beside the figures when a muscle is selected, in place of the day's
+exercises, and closes back to them.
+- A sentence on when its fatigue peaks and how much is left when it is trained
+  again.
+- Four figures: sets per week against the goal, sessions, peak fatigue and
+  recovery time.
+- **Fatigue through the week:** the muscle's fatigue hour by hour. Each session
+  is marked with its peak and the sets it adds, the level of one full session
+  is drawn in, and a session that came before the muscle had recovered is
+  flagged with the fatigue still left.
+- **What hits it:** every exercise that contributes, with the day, its role and
+  the sets it adds.
+
+### The day
+For a training day, four readings side by side. Each one marks the range
+recommended for a good session and says whether the session is in it, below
+it or above it:
+- **Ready going in:** how recovered the muscles it trains are when it starts,
+  and which of them still carries the most from earlier days.
+- **How intense it is:** light, productive, heavy or too much, with the
+  session's effect: how much of the effect of the sets they need from it the
+  muscles it trains directly get, where each extra set counts a little less.
+  On the same line, one mark per muscle shows the effect each gets, with the
+  session's figure as their average, and marks the muscles that are close to
+  or over a full session. Pointing at a mark shows that muscle's numbers, as
+  pointing at it on the figures does; choosing it opens that muscle. The reading gives the
+  share of the needed sets as well, and names the muscles that fall furthest
+  short and those that end above a full session or were trained before they
+  had recovered.
+- **Session duration:** its length, split into time spent on sets and time
+  spent resting, and the exercise that takes the longest.
+- **Body fatigue:** whole-body fatigue right after the session, and its
+  course from going into the session to the next one: the level it starts at,
+  the moment the body is ready for a session again, and whether that is before
+  the next one. Pointing along the curve gives the level at that hour.
+
+Under them, folded away until it is opened:
+- **Fatigue after: carried in, then today:** one row per muscle the session
+  trains, with what it carried in, what today added, and the full-session
+  mark. Click a row to open that muscle. Once opened it stays open from day
+  to day.
+
+For a rest day: which muscles are still recovering, and how ready the next
+session's muscles will be.
+
+### The week at a glance
+- Muscles grouped as more than useful, not trained, below goal and goal
+  reached.
+- Click a name to open that muscle.
+
+### Weekly volume
+- Every muscle ranked by effective sets per week, split into direct sets
+  (primary mover) and indirect sets (strong secondary, counted at 0.75, and
+  secondary, counted at half).
+- The range from the weekly goal to the upper limit is marked, and sets beyond
+  the limit are shown separately.
+- Muscles outside that range say by how much: sets over, sets short, or not
+  trained.
+- A muscle can be starred as a target for growth. Starred muscles are listed
+  first, above the rest of the ranking. The stars are kept in the browser and
+  hold in every program.
+
+### Whole-body recovery
+- A sentence on when the body is most and least tired, and which session it is
+  least ready for.
+- **Body fatigue through the week:** one curve for the whole body, hour by
+  hour, with every session and every rest day marked. The curve tells apart
+  the hours the body is still recovering from a session and the hours it is
+  ready for one, and marks a stretch that the next session cuts short.
+- **Ready again:** the chart marks the level under which the body counts as
+  ready for a session. The heading says how many hours it takes to get back
+  there after a session.
+- **Upper limit:** the chart marks the height past which more work stops
+  being useful, and the section says whether the week's highest point is under
+  the height a fully covered week reaches, between the two, or over the limit.
+- Rest days, the longest run of training days in a row, and the shortest gap
+  between two sessions that load the same muscle, set against the time that
+  muscle needs.
+
+### Export
+- **Export** copies the week of the chosen program as text (Markdown), to give
+  to an AI assistant that looks for problems and improvements. The same text
+  can be saved as a file, `workout-<program id>.md`.
+- It always covers the whole week, whichever day is open, and uses the rest
+  times set on the page.
+- It holds only what the page shows:
+  - how to read the numbers (what a set counts, fatigue, the weekly goal), and
+    that weights and effort are not recorded;
+  - the person and profile;
+  - the week: every day with its session, sets, length, readiness and body
+    fatigue, plus rest days and the shortest gap for one muscle;
+  - every session: its exercises in order with sets, reps, rest and muscles,
+    and for each muscle it trains the sets, fatigue going in and after, when
+    it is trained again and the fatigue it takes into that session;
+  - every rest day: the muscles still recovering;
+  - the week per muscle: sets, sessions, peak fatigue, recovery time and where
+    it stands against the weekly goal;
+  - what the page marks: muscles over, under or without weekly sets, and per
+    session the rating, overloaded muscles, muscles trained too soon and
+    wasted sets.
+
+### Other
+- The chosen program is kept in the address (and in the browser), so a reload
+  opens the same program.
+- Deep links: `index.html?program=full-body&tab=week&muscle=lats`
+  (`tab` is `0`–`6` for Monday–Sunday, or `week`).
+
+## How the numbers work
+
+All of these are set in `data.js` (the person also in `user.js`), and nothing
+on the page is typed in by hand: every figure, chart and sentence is worked
+out from those files when the page loads. Change a value, reload, and the page follows.
+
+| Rule | Value | Where to change it (`data.js`) |
+|---|---|---|
+| A set for a primary mover counts as | 1 effective set | `P` |
+| A set for a strong secondary mover counts as | 0.75 effective set | `M` |
+| A set for a secondary mover counts as | 0.5 effective set | `S` |
+| Hour at which a day's session ends, when the person gives none | 18:00 | `MODEL.workoutHour` |
+| Share of fatigue left when a muscle counts as recovered | 10% | `MODEL.recoveredAt` |
+| Left-over fatigue that counts as "not recovered" | a quarter of a full session | `MODEL.rehitCarry` |
+| Smallest new load for "trained before recovered" to apply | 2 effective sets | `MODEL.rehitLoad` |
+| Rest between sets, unless an exercise gives its own | 2 minutes | `MODEL.restSeconds` |
+| Sets and reps, unless an exercise gives its own | 3 × 8–15 | `MODEL.sets`, `MODEL.reps` |
+| Time one set takes | 45 seconds | `MODEL.setSeconds` |
+| Recommended readiness going into a session | 90% or more | `MODEL.readyGood` |
+| Share of the needed sets from which a session is productive; share of a full session from which it is heavy | 50%; 90% | `MODEL.productive` |
+| How fast the effect of extra sets fades (1 = not at all) | 0.5, a square root | `MODEL.returns` |
+| Recommended session length | 30 to 90 minutes | `MODEL.sessionMinutes` |
+| Recovery time per muscle (Adult profile) | 36 h to 96 h | `MUSCLES`, `recovery` |
+| How much a muscle counts in whole-body fatigue | 0.3 to 1.6 (lats = 1) | `MUSCLES`, `size` |
+| Who the numbers are for | an adult of 30, unless `user.js` says | `PERSON` |
+| Hour of the day the person trains | none given: the hour above is used | `PERSON.workoutHour` |
+
+The profile for the person's age sets the rest (`PROFILES`):
+
+| Profile | Age | Weekly goal | Weekly upper limit | Full session (100% fatigue) | Recovery time |
+|---|---|---|---|---|---|
+| Adult | 18 to 39 | 10 sets | 20 sets | 10 sets | as listed |
+| Masters | 40 to 59 | 10 sets | 18 sets | 9 sets | 15% longer |
+| Senior | 60 and over | 8 sets | 15 sets | 8 sets | 30% longer |
+
+- **Weekly goal and upper limit.** Research on young adults puts most of the
+  efficient muscle gain at about 10 weekly sets per muscle, with smaller
+  returns up to about 20. A muscle below the goal is "below goal", from the
+  goal to the upper limit it is "goal reached", and above that it is "more
+  than useful".
+- **Full session.** Research puts the useful limit for one muscle in one
+  session at about 11 sets; 10 is used.
+- **Masters and Senior values are estimates.** Research supports the
+  direction (lower volume still works, recovery may be slower) but gives no
+  exact numbers for these ages.
+- **Session length.** Every set takes the set time and is followed by its
+  exercise's rest, except the last set of the session. Warm-up is not counted.
+- **Fatigue decay.** Each session's fatigue fades exponentially. A muscle's
+  recovery time is the point where the "recovered" share of a session's fatigue
+  is left.
+- **Weekly repeat.** The program is assumed to repeat every week, so Monday
+  starts with whatever Saturday left behind.
+- **Workout time.** Each day's fatigue is read at the hour the person trains,
+  or at the usual hour when they give none. The hour is not shown with the
+  profile.
+- **Body fatigue.** Every muscle's fatigue, as a share of a full session,
+  averaged across the body with larger muscles counting more.
+- **Readiness.** For one session: how recovered the muscles it trains are when
+  it starts, each weighted by the sets it gets that day.
+- **How intense a session is.** For every muscle the session trains as a
+  primary mover, today's sets are set against the sets it needs from this
+  session to reach its weekly goal: the goal divided by the number of sessions
+  that train it, and never more than a full session. The session's dose is the
+  average of that, larger muscles counting more. Its effect is the same
+  average after each muscle's share has gone through a curve of fading
+  returns: the share to the power `MODEL.returns`. With 0.5, a quarter of the
+  sets gives half the effect and half the sets 71%. Fatigue carried in from
+  earlier days plays no part; it belongs to readiness. The session is
+  productive from the effect that the productive share of the sets gives (71%
+  for half the sets), and light below it. It is heavy when one muscle
+  gets close to a full session in the day, and too much when a muscle ends
+  above a full session or was trained before it had recovered.
+- **Body ready for a session.** The body counts as ready when its fatigue is
+  back under 10%: the other side of the 90% readiness mark, so it follows
+  `MODEL.readyGood`.
+- **Goal and upper limit for body fatigue.** Neither is a setting of its own.
+  They are where body fatigue would peak if every muscle got its weekly goal,
+  or its weekly upper limit, split evenly over the days the program trains on.
+  They follow from the weekly goal, the training days and the recovery times.
+- **Recommended ranges.** The productive range follows the research on sets
+  per muscle in one session. Research finds that returns fade as sets are
+  added; the square-root shape used for it is an assumption. The readiness
+  mark and the session length are rules of thumb, not research findings.
+
+These values are starting assumptions, not measurements. Adjust them to match
+your own recovery.
+
+### Check of the data
+When the page loads it checks `data.js` and `user.js`. Anything that does not fit is left out
+or given a stand-in value, and listed at the top of the page: an exercise that
+is not in the library, a muscle name that is not in `MUSCLES`, a missing number
+of sets, recovery time or size, a program without seven days, a rule outside
+its range, a birth year or profile that does not fit, or a muscle that has no
+region on the figures.
+
+## Shared data and your own data
+
+The data is in two files:
+
+- **`data.js`** is shared by every copy: the muscles, the exercise library, the
+  profiles by age and the rules above. It also holds what the page starts
+  with: a default person, an adult of 30, and two sample programs.
+- **`user.js`** is one person's own data: who the numbers are for (sex, birth
+  year or age, the hour they train), their programs, and their own sets, reps
+  or rest for an exercise where these differ from the library's. It is not
+  part of the repository, so it stays on that person's computer.
+
+When there is a `user.js`, its person and its programs take the place of the
+default ones, and what it gives for an exercise goes over the library's entry.
+Without it the page runs on the defaults. To make one, copy `user.example.js`
+to `user.js` and change it.
+
+What is changed on the page itself (sets, reps, rest, starred muscles, the
+chosen program) is kept in the browser, on top of both files.
+
+## Programs
+
+The two sample programs in `data.js`:
+
+| Program | Mon | Tue | Wed | Thu | Fri |
+|---|---|---|---|---|---|
+| Full body: Mon, Wed, Fri | Full body A | – | Full body B | – | Full body A |
+| Upper / lower: Mon, Tue, Thu, Fri | Upper 1 | Lower 1 | – | Upper 2 | Lower 2 |
+
+Each program is analysed as if it repeated every week.
+
+| Session | Exercises, in order |
+|---|---|
+| Full body A | Back squat, bench press, lat pulldown, lateral raise, tricep pushdown (rope), leg curl, cable crunch |
+| Full body B | Deadlift, incline dumbbell press, seated cable row, dumbbell shoulder press, barbell curl, leg press, standing calf raise |
+| Upper 1 | Bench press, barbell row, overhead press, lat pulldown, barbell curl, tricep pushdown (rope) |
+| Lower 1 | Back squat, Romanian deadlift, leg press, leg curl, standing calf raise, cable crunch |
+| Upper 2 | Incline dumbbell press, pull-up, lateral raise, seated cable row, hammer curl, overhead triceps extension, face pull |
+| Lower 2 | Deadlift, walking lunge, leg extension, hip thrust, seated calf raise, hanging leg raise |
+
+To use a program of your own, give `user.js` a `PROGRAMS` list. A day lists its
+exercises by id; they come from the `EXERCISES` library in `data.js`, where an
+exercise can also give its own sets, reps and rest, and a day can give an
+exercise different ones for that day. A set count can be a range, such as 3–4:
+the page shows the range and counts its middle. Reload the page to see a
+change: it asks for its files afresh on every load, so the browser never shows
+an older copy of them.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `index.html` | Page structure |
+| `styles.css` | All styling |
+| `data.js` | Shared data: muscles, exercise library, profiles by age, the rules the numbers follow, and the default person and sample programs |
+| `user.js` | One person's own profile, programs and sets (not in the repository) |
+| `user.example.js` | A starting point for `user.js` |
+| `body.js` | Body map shapes (generated, do not edit by hand) |
+| `img/` | Shading images for the two figures (generated) |
+| `app.js` | Fatigue model, charts, rendering and interaction |
+| `tools/body/` | Scripts that rebuild `body.js` and `img/` from the 3D model |
+
+## Body figures: source and licence
+
+The figures are traced from the [Écorché](https://github.com/Charleeh/ecorche)
+3D model. The model is rendered from the front and the back; the visible part
+of each muscle becomes one outline, and a plain render of the same views
+supplies the shading.
+
+- The figure artwork in `body.js` and `img/` is a derivative of that model and is shared
+  under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  The rest of the project is not affected.
+- Credit: Écorché (github.com/Charleeh/ecorche), CC BY-SA 4.0. Based on
+  BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy
+  by Gauthier Kervyn, CC BY-SA 4.0.
+- Changes made: projected to two flat views, reduced to outlines, grouped into
+  the 19 muscle regions; hands and feet reduced to a silhouette; the abs are
+  divided at their three tendon bands; small patches of tendon inside a muscle
+  are merged into it.
+
+To rebuild `body.js` and `img/`, for example after changing which structures make up a
+region, follow the steps at the top of `tools/body/bake.py`. It needs Blender
+and Python with numpy, scipy, scikit-image and Pillow. The model itself is not
+kept in this folder.
+
+## Not built yet
+
+- Editing programs and the profile in the app, kept in the browser (for now they are written in `user.js`).
+- Balance ratios such as push vs pull or quads vs hamstrings.
+- Comparing two programs side by side.
+- Load by weight, reps or effort; only sets are counted.
