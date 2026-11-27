@@ -68,7 +68,14 @@ window.WO_DATA = (() => {
     pullup:      { name: 'Pull-up', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S, forearms: S } },
     lat_pd:      { name: 'Lat pulldown', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S } },
     bb_row:      { name: 'Barbell row', muscles: { lats: P, traps_mid: P, delt_rear: M, biceps: S, lower_back: S, forearms: S } },
-    cable_row:   { name: 'Seated cable row', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S } },
+    // The seated cable row by grip. The grip sets the path of the elbows, and that decides the muscles: elbows
+    // close to the body work the lats, elbows out to the sides work the rear delts. The shares are a judgement.
+    cable_row:        { name: 'Seated cable row (narrow grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S } },     // V-handle, palms facing
+    cable_row_hammer: { name: 'Seated cable row (hammer grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S } },     // palms facing, shoulder width
+    cable_row_under:  { name: 'Seated cable row (underhand grip)', muscles: { traps_mid: P, lats: P, biceps: M, delt_rear: S } },  // palms up: the biceps help more
+    cable_row_over:   { name: 'Seated cable row (overhand grip)', muscles: { traps_mid: P, lats: M, delt_rear: M, biceps: S } },   // palms down, shoulder width: elbows half out
+    row_wide:         { name: 'Seated cable row (wide grip)', muscles: { traps_mid: P, delt_rear: P, lats: S, biceps: S } },       // palms down, wide: elbows out to the sides
+    cable_row_one:    { name: 'One-arm cable row', muscles: { lats: P, traps_mid: M, delt_rear: S, biceps: S } },                  // one handle, elbow close, a longer pull
     curl:        { name: 'Barbell curl', muscles: { biceps: P, forearms: S } },
     incline_curl:{ name: 'Seated inclined dumbbell curl', muscles: { biceps: P } },
     hammer:      { name: 'Hammer curl', muscles: { biceps: P, forearms: P } },
@@ -85,7 +92,6 @@ window.WO_DATA = (() => {
     leg_raise:   { name: 'Hanging leg raise', muscles: { abs: P, obliques: M } },
     cable_crunch:{ name: 'Cable crunch', muscles: { abs: P } },
     twist:       { name: 'Cable woodchop', muscles: { obliques: P, abs: S } },
-    row_wide:    { name: 'Seated row wide', muscles: { traps_mid: P, delt_rear: P, lats: S, biceps: S } },
     super_incline: { name: 'Super incline press', muscles: { chest_upper: P, delt_front: P, triceps: S } },
     scott_curl:  { name: 'Dumbbell Scott curl', muscles: { biceps: P, forearms: S } },
     lateral_machine: { name: 'Lateral machine', rest: 90, muscles: { delt_side: P } },
