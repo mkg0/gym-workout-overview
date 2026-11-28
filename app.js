@@ -58,7 +58,11 @@
     rule('setSeconds', v => v > 0, 45, 'a number of seconds above 0');
     rule('switchSeconds', v => v >= 0, 15, 'a number of seconds');
     rule('weekKeep', v => v > 0 && v < 1, 1 / 3, 'a share of the weekly goal, between 0 and 1');
-    rule('workMuscles', v => Number.isInteger(v) && v >= 1, 10, 'a whole number of muscles, 1 or more');
+    { // three shares, not one number
+      const v = MODEL.carryTones;
+      if (!(Array.isArray(v) && v.length === 3 && v.every((x, i) => num(x) && x > (i ? v[i - 1] : 0)))) { out.push('MODEL.carryTones should be three shares of a full session, each larger than the one before. Using 0.05, 0.1 and 0.25.'); MODEL.carryTones = [0.05, 0.1, 0.25]; }
+    }
+    rule('workMuscles', v => Number.isInteger(v) && v >= 1, 8, 'a whole number of muscles, 1 or more');
     rule('weekHigh', v => v > 0 && v < 1, 0.5, 'a share of the way from the weekly goal to the upper limit, between 0 and 1');
     rule('sets', v => v > 0, 3, 'a number of sets above 0');
     if (typeof MODEL.reps !== 'string' && !num(MODEL.reps)) { out.push('MODEL.reps should be the usual reps, such as \'8–15\'. Using 8–15.'); MODEL.reps = '8–15'; }
@@ -782,6 +786,22 @@
   // the step a number of weekly sets is on, judged on the figure as it is shown; the upper limit itself still counts as high
   const stepAt = v => { const r = n => Math.round(n * 10); return r(v) > r(STEP_MARKS[3]) ? 4 : Math.min(3, STEP_MARKS.filter(m => r(v) >= r(m)).length); };
   const stepOf = eff => (eff ? LOAD_STEPS[stepAt(eff)] : { kind: 'none', says: 'Not trained', dot: 'none' });
+  // The fatigue a muscle carries into a session that trains it: what earlier days left in it, as a
+  // share of a full session. carryOf gives the average over the days the muscle is trained, every
+  // day counting the same; null for a muscle that is never trained.
+  // Its colour is a spectrum, not steps: green at none, yellow, orange and red at the three shares
+  // of MODEL.carryTones, running smoothly from one to the next, and red from the last one on.
+  const carryOn = (m, d) => A.fat[d][m].carry / SESSION_CAP;
+  const carryOf = m => { const ds = A.week[m].days; return ds.length ? ds.reduce((a, d) => a + carryOn(m, d), 0) / ds.length : null; };
+  const CARRY_AT = [0, ...MODEL.carryTones], CARRY_RGB = ['--good', '--yellow', '--orange', '--hot'].map(c => rgb(css(c)));
+  function carryColour(v) {
+    let k = CARRY_AT.length - 2;   // the stretch of the spectrum the figure is on
+    for (let i = 0; i < CARRY_AT.length - 1; i++) if (v < CARRY_AT[i + 1]) { k = i; break; }
+    const t = Math.max(0, Math.min(1, (v - CARRY_AT[k]) / (CARRY_AT[k + 1] - CARRY_AT[k])));
+    return `rgb(${CARRY_RGB[k].map((c, n) => Math.round(c + (CARRY_RGB[k + 1][n] - c) * t)).join(' ')})`;
+  }
+  // the same spectrum as a strip, for the key: from none to the share where it is fully red
+  const carryStrip = () => `linear-gradient(90deg, ${CARRY_AT.map((a, i) => `rgb(${CARRY_RGB[i].join(' ')}) ${pc(a / CARRY_AT[CARRY_AT.length - 1])}`).join(', ')})`;
   function weekLoad() {
     const counted = [...KEYS].sort((a, b) => A.week[b].eff - A.week[a].eff).slice(0, MODEL.workMuscles);
     const avg = counted.reduce((a, m) => a + A.week[m].eff, 0) / counted.length;
@@ -831,20 +851,21 @@
         else bar += `<i class="${a >= WEEK_MAX ? 'ov' : kind}" style="width:${x(b - a)}"></i>`;
       };
       add(0, v.direct, 'd'); add(v.direct, v.eff, 'i');
-      const on = stars.has(m);
+      const on = stars.has(m), left = carryOf(m);
       return `<div class="v-row${m === state.muscle ? ' sel' : ''}${on ? ' starred' : ''}${m === lastStar ? ' v-last' : ''}" data-muscle="${m}"><span class="v-who">` +
         `<button class="v-star" data-star="${m}" aria-pressed="${on}" aria-label="${MUSCLES[m].name}: target for growth">${STAR}</button>` +
         `<button class="v-name">${MUSCLES[m].name}</button></span>` +
         `<div class="v-bar">${bar}</div><span class="v-val fig">${fmt(v.eff)}</span>` +
-        `</div>`;
+        `<span class="v-carry fig">${left == null ? '–' : `<i class="dot" style="background:${carryColour(left)}"></i>${pct(left)}`}</span></div>`;
     }).join('');
 
     $('volume').innerHTML = secHead('Weekly volume', take) + loadBlock() +
       `<h3 class="v-head">Sets per muscle</h3><p class="key"><span><i class="k-h"></i>Direct sets</span><span><i class="k-b"></i>Indirect sets</span>` +
       `<span><i class="k-o"></i>Beyond ${WEEK_MAX} sets</span><span><i class="k-z"></i>Recommended ${fmt(STEP_MARKS[1])}–${fmt(STEP_MARKS[2])}</span><span><i class="k-z k-z2"></i>High ${fmt(STEP_MARKS[2])}–${fmt(STEP_MARKS[3])}</span>` +
-      `<span class="k-star">${STAR}Target for growth</span></p>` +
+      `<span class="k-star">${STAR}Target for growth</span>` +
+      `<span class="k-carry"><i style="background:${carryStrip()}"></i>Avg fatigue going into its sessions, from 0% to ${pct(CARRY_AT[CARRY_AT.length - 1])} and more</span></p>` +
       `<div class="vchart"><div class="v-row v-axis"><span></span><div class="v-ticks">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div>` +
-      `<span class="v-unit">sets</span></div>` +
+      `<span class="v-unit">sets</span><span class="v-unit" title="The fatigue the muscle carries into the sessions that train it, on average">avg fatigue</span></div>` +
       `<div class="v-rows"><div class="v-grid"><b style="left:${x(STEP_MARKS[1])};width:${x(STEP_MARKS[2] - STEP_MARKS[1])}"></b><b class="hi" style="left:${x(STEP_MARKS[2])};width:${x(STEP_MARKS[3] - STEP_MARKS[2])}"></b>` +
       `<u style="left:${x(STEP_MARKS[0])}"></u>${ticks.map(t => `<i style="left:${x(t)}"></i>`).join('')}</div>${rows}</div></div>`;
   }
@@ -853,7 +874,8 @@
     const w = A.week[m], at = w.eff ? stepAt(w.eff) : -1, more = at >= 0 && at < 4 ? STEP_MARKS[at] - w.eff : 0;
     return `<b>${MUSCLES[m].name}</b><span>${sets(w.eff)} per week: ${stepOf(w.eff).says.toLowerCase()}</span>` +
       (more > 0 ? `<span>${fmt(Math.ceil(more * 10) / 10)} more ${at === 3 ? 'would be too much' : `reach ${LOAD_STEPS[at + 1].says.toLowerCase()}`}</span>` : '') +
-      `<span>${fmt(w.direct)} direct + ${fmt(w.indirect)} indirect</span><span>${w.days.length ? 'Trained ' + w.days.map(d => DAYS[d]).join(', ') : 'Never trained'}</span>`;
+      `<span>${fmt(w.direct)} direct + ${fmt(w.indirect)} indirect</span>` +
+      (w.days.length ? `<span>Fatigue going in: ${w.days.map(d => `${DAYS[d]} ${pct(carryOn(m, d))}`).join(', ')}</span>` : '<span>Never trained</span>');
   }
 
   // A curve is followed by a line and a dot (`place` puts them and returns the tag for that spot). With a
@@ -888,6 +910,12 @@
     });
   }
   const NEAR = 16;   // px to either side of a session's mark that still point at it
+  // Now, in hours of the week from Monday 0:00, by this computer's clock. On a chart of fatigue it
+  // is a broken upright line with the word at its top, on the side that has room; `word` is false
+  // where the word would run into another one.
+  const nowHour = () => { const t = new Date(); return ((t.getDay() + 6) % 7) * 24 + t.getHours() + t.getMinutes() / 60; };
+  const nowMark = (x, y1, y2, right, word = true) => `<line class="c-now" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y1}" y2="${y2}"/>` +
+    (word ? `<text class="c-note on" x="${(x + (x > right - 34 ? -5 : 5)).toFixed(1)}" y="${y1 + 9}" text-anchor="${x > right - 34 ? 'end' : 'start'}">now</text>` : '');
   const tile = (big, unit, sub) => `<div class="tile"><p class="t-big">${big}<span>${unit}</span></p><p class="t-sub">${sub}</p></div>`;
 
   // ---- whole-body recovery ----
@@ -1031,7 +1059,7 @@
     const curve = `<g clip-path="url(#bc-plot)">${pieces}<g transform="translate(${n(-PW)} 0)">${pieces}</g></g>`;
     DAYS.forEach((_, d) => { if (!P.days[d]) rests += `<rect class="c-band" x="${X(d * 24)}" y="${top}" width="${PW / 7}" height="${base - top}"/>`; });
     el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Whole-body fatigue through the week">` +
-      `<defs><clipPath id="bc-plot"><rect x="${ml}" y="0" width="${PW}" height="${H}"/></clipPath>${defs}</defs>${rests}${goal}` +
+      `<defs><clipPath id="bc-plot"><rect x="${ml}" y="0" width="${PW}" height="${H}"/></clipPath>${defs}</defs>${rests}${nowMark(X(nowHour()), top, base, W - mr)}${goal}` +
       ticks.map(v => `<line class="${v === 0 ? 'c-axis' : 'c-grid'}" x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}"/>` +
         `<text class="c-tick" x="${ax - 7}" y="${Y(v) + 4}" text-anchor="end">${pct(v)}</text>`).join('') +
       DAYS.map((d, i) => `<line class="c-axis" x1="${X(i * 24)}" x2="${X(i * 24)}" y1="${base}" y2="${base + 5}"/>` +
@@ -1082,6 +1110,10 @@
     if (bo.ready) labels += `<circle class="c-ready" cx="${n(rx)}" cy="${n(ryy)}" r="4.5"/><text class="c-note on" x="${n(far ? x1 - 8 : lx)}" y="${n(ly)}" text-anchor="${far ? 'end' : 'start'}">ready ${DAYS[w.d]} ${w.text}</text>`;
     if (late) labels += `<text class="c-note on" x="${n(x1 - 8)}" y="${n(Y(bo.into) - 10)}" text-anchor="end">still ${pct(bo.into)}</text>`;
     const mid = bo.ready && X(bo.ready) - X(0) > 66 && x1 - X(bo.ready) > 124;   // room for the hours under the ready mark
+    // now, in hours after the session: on the chart when it falls between the hours shown
+    let since = ((nowHour() - t0) % WEEK_H + WEEK_H) % WEEK_H;
+    if (since > bo.next) since -= WEEK_H;
+    const nowAt = since >= -pre && since <= bo.next ? nowMark(X(since), top, base, x1, Math.abs(X(since) - X(0)) > 46) : '';
     el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Body fatigue from this session to the next">` +
       `<defs><linearGradient id="db-g" gradientUnits="userSpaceOnUse" x1="${n(X(0))}" x2="${n(X(late ? bo.next : Math.max(1, bo.ready)))}" y1="0" y2="0">${stops}</linearGradient></defs>` +
       `<rect class="c-good" x="${x0}" y="${n(ry)}" width="${x1 - x0}" height="${n(base - ry)}" opacity=".1"/><line class="c-goal" x1="${x0}" x2="${x1}" y1="${n(ry)}" y2="${n(ry)}"/>` +
@@ -1094,7 +1126,7 @@
       `<path class="c-line" d="M${n(X(bo.next))} ${n(Y(bo.into))}V${n(Y(A.body((t0 + bo.next) % WEEK_H)))}" stroke="${ink}" stroke-dasharray="1 4"/>` +
       `<path class="c-line" d="M${start}${fall}" stroke="url(#db-g)" style="stroke-width:2.5"/>` +
       `<circle cx="${n(X(0))}" cy="${n(Y(bo.v))}" r="4.5" fill="${calm ? GOOD : LOAD}" stroke="${SURFACE}" stroke-width="2"/>` +
-      `<circle cx="${n(X(bo.next))}" cy="${n(Y(bo.into))}" r="4" fill="${SURFACE}" stroke="${late ? WARM : 'rgba(23, 21, 31, 0.55)'}" stroke-width="2"/>${labels}` +
+      `<circle cx="${n(X(bo.next))}" cy="${n(Y(bo.into))}" r="4" fill="${SURFACE}" stroke="${late ? WARM : 'rgba(23, 21, 31, 0.55)'}" stroke-width="2"/>${nowAt}${labels}` +
       `<text class="c-tick" x="${n(Math.max(x0 + 32, X(0)))}" y="${ticks}" text-anchor="middle">${DAYS[d]} ${WORKOUT_HOUR}:00</text>` +
       (mid ? `<text class="c-tick" x="${n(X(bo.ready))}" y="${ticks}" text-anchor="middle">${bo.ready} h</text>` : '') +
       `<text class="c-tick" x="${x1}" y="${ticks}" text-anchor="end">next session, ${bo.next} h</text>` +
@@ -1132,6 +1164,10 @@
     const gap = cls === 'over' ? `${fmt(w.eff - WEEK_MAX)} over the ${WEEK_MIN}–${WEEK_MAX} goal` : cls === 'low' ? `${fmt(WEEK_MIN - w.eff)} short of the ${WEEK_MIN}–${WEEK_MAX} goal`
       : cls === 'ok' ? `inside the ${WEEK_MIN}–${WEEK_MAX} goal` : 'not trained';
     const items = A.day.flatMap(load => load[m].items), maxC = Math.max(1, ...items.map(it => it.sets * it.w));
+    // when the muscle is ready again after a session, said beside the chart's heading
+    const after = muscleWeek(m), waits = after.filter(a => a.ready != null).map(a => a.ready), late = after.some(a => a.ready == null);
+    const again = late ? `Not ready before ${after.length - waits.length} of its ${after.length} ${plural(after.length, 'session', 'sessions')}`
+      : Math.min(...waits) === Math.max(...waits) ? `Ready again ${Math.max(...waits)} h after a session` : `Ready again ${Math.min(...waits)}–${Math.max(...waits)} h after a session`;
     const hits = items.map(it => `<li><span class="fig h-day">${DAYS[it.d]}</span><span class="h-name">${EXERCISES[it.id].name}<small>${fmt(it.sets)} sets as ${ROLE[roleOf(it.w)]} mover</small></span>` +
       `<span class="n-bar"><i class="${it.w >= 1 ? '' : 'soft'}" style="width:${(it.sets * it.w / maxC * 100).toFixed(1)}%"></i></span><span class="fig h-val">+${fmt(it.sets * it.w)}</span></li>`).join('');
 
@@ -1140,40 +1176,76 @@
       `<div class="tiles">${tile(fmt(w.eff), 'sets per week', meter + gap)}${tile(w.days.length, plural(w.days.length, 'session', 'sessions'), w.days.map(d => DAYS[d]).join(', ') || 'none in this program')}` +
       `${tile(pk.v < FRESH ? '0%' : pct(pk.v), 'peak fatigue', pk.v < FRESH ? 'never loaded' : `${DAY_NAMES[pk.d]}, after the session`)}` +
       `${tile(MUSCLES[m].recovery, 'hours to recover', `until about ${pct(RECOVERED_AT)} is left`)}</div>` +
-      `<h3>Fatigue through the week<small>per cent of a full session</small></h3><div id="chart"></div>` +
+      `<h3>Fatigue through the week` + (after.length ? `<span class="status"><i class="dot ${late ? 'low' : 'good'}"></i>${again}</span>` : '') + `</h3>` +
+      `<p class="key"><span><i class="k-l1"></i>Recovering after a session</span><span><i class="k-l2"></i>Ready to train again, under ${pct(READY_LEVEL)}</span>` +
+      (late ? `<span><i class="k-l3"></i>Trained again before it is ready</span>` : '') + (pk.v > 1 ? `<span><i class="k-o"></i>Above a full session</span>` : '') + `</p>` +
+      `<div id="chart"></div>` +
       `<h3>What hits it<small>${items.length} ${plural(items.length, 'exercise', 'exercises')}</small></h3>` +
       (items.length ? `<ul class="hits">${hits}</ul>` : `<p class="n-none">Nothing in this program trains it.</p>`);
     drawChart();
   }
 
+  // One muscle's week, session by session, as bodyWeek() gives the body's: its fatigue right after a
+  // session (v) and going into it (from), the hours until it is back under the ready level (ready;
+  // null when the next session that trains it comes first), the hours to that session (next), and
+  // what is left going into it (into). All as shares of a full session.
+  function muscleWeek(m) {
+    const s = series(m), days = A.week[m].days;
+    return days.map((d, i) => {
+      const to = days[(i + 1) % days.length], next = (((to - d + 7) % 7) || 7) * 24, t0 = d * 24 + WORKOUT_HOUR;
+      let ready = null;
+      for (let h = 0; h < next; h++) if (s[(t0 + h) % WEEK_H] <= READY_LEVEL) { ready = h; break; }
+      return { d, t0, v: s[t0], from: A.fat[d][m].carry / SESSION_CAP, ready, next, to, into: A.fat[to][m].carry / SESSION_CAP };
+    });
+  }
+
+  // The muscle's fatigue through the week, drawn as the body's is: on the axis the "good" colour
+  // where the muscle counts as ready to be trained again, grey up to the upper limit, which is a
+  // full session, and the "too much" colour past it. The curve is one piece per session: red at
+  // the peak, fading as the fatigue does, and green from where the muscle is ready again (amber at
+  // the end when it is trained again first). What is above a full session is in the "over" colour.
   function drawChart() {
     const el = $('chart'), m = state.muscle;
     if (!el || !m) return;
-    const W = Math.max(280, el.clientWidth), H = 250, ml = 42, mr = 10, top = 40, base = H - 30, PW = W - ml - mr;
-    const s = series(m), pk = peakOf(s), max = Math.max(1.25, pk.v * 1.12);
+    const W = Math.max(280, el.clientWidth), H = 250, ml = 52, mr = 10, top = 40, base = H - 30, PW = W - ml - mr;
+    const s = series(m), pk = peakOf(s), max = Math.max(1.25, pk.v * 1.12), n = v => v.toFixed(1);
     const X = t => ml + (t / WEEK_H) * PW, Y = v => top + (1 - v / max) * (base - top);
-    const line = s.map((v, t) => `${t ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(''), area = `${line}L${X(WEEK_H)} ${base}L${ml} ${base}Z`;
+    const line = s.map((v, t) => `${t ? 'L' : 'M'}${n(X(t))} ${n(Y(v))}`).join(''), area = `${line}L${X(WEEK_H)} ${base}L${ml} ${base}Z`;
     const ticks = [0, 0.5, 1].concat(max > 1.65 ? [1.5] : []).concat(max > 2.15 ? [2] : []);
-    let marks = '';
-    A.week[m].days.forEach(d => {
-      const t = d * 24 + WORKOUT_HOUR, v = s[t], f = A.fat[d][m], cx = X(t), cy = Y(v);
+    const ax = ml - 12, zone = (cls, from, to) => (from - to > 3 ? `<rect class="${cls}" x="${ax}" y="${(to + 1.5).toFixed(1)}" width="6" height="${(from - to - 3).toFixed(1)}" rx="3"/>` : '');
+    const goal = zone('c-good', base + 1.5, Y(READY_LEVEL)) + zone('c-zone', Y(READY_LEVEL), Y(1)) + zone('c-hot', Y(1), top - 1.5) +
+      `<line class="c-goal" x1="${ml}" x2="${W - mr}" y1="${Y(READY_LEVEL)}" y2="${Y(READY_LEVEL)}"/>` +
+      `<line class="c-limit" x1="${ml}" x2="${W - mr}" y1="${Y(1)}" y2="${Y(1)}"/><text class="c-note" x="${W - mr}" y="${Y(1) - 7}" text-anchor="end">upper limit: a full session</text>`;
+    const after = muscleWeek(m);
+    let defs = '', pieces = '', marks = '';
+    after.forEach((a, i) => {
+      const at = h => (h === 0 ? a.v : h === a.next ? a.into : s[(a.t0 + h) % WEEK_H]);   // h: hours after the session
+      const late = a.ready == null, calm = a.ready === 0, f = A.fat[a.d][m];
+      const stops = (calm ? [[0, GOOD]] : late ? [[0, LOAD], [1, WARM]] : [[0, LOAD], [0.999, RAMP[2]], [1, GOOD]]).map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('');
+      defs += `<linearGradient id="mc-g${i}" gradientUnits="userSpaceOnUse" x1="${n(X(a.t0))}" x2="${n(X(a.t0 + (late ? a.next : Math.max(1, a.ready))))}" y1="0" y2="0">${stops}</linearGradient>`;
+      const fall = Array.from({ length: a.next + 1 }, (_, h) => `L${n(X(a.t0 + h))} ${n(Y(at(h)))}`).join('');
+      pieces += `<path d="M${n(X(a.t0))} ${base}${fall}L${n(X(a.t0 + a.next))} ${base}Z" fill="url(#mc-g${i})" opacity=".13"/>` +
+        `<path class="c-line" d="M${n(X(a.t0))} ${n(Y(a.from))}${fall}" stroke="url(#mc-g${i})" style="stroke-width:2.5"/>`;
+      const cx = X(a.t0), cy = Y(a.v);
       if (f.rehit) marks += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="${OVER}" stroke-width="1.5"/>` +
-        `<text class="c-note" x="${cx - 8}" y="${Y(f.carry / SESSION_CAP) + 14}" text-anchor="end">${pct(f.carry / SESSION_CAP)} left</text>`;
-      marks += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${v > 1 ? OVER : LOAD}" stroke="${SURFACE}" stroke-width="2"/>` +
-        `<text class="c-val" x="${cx}" y="${cy - 25}" text-anchor="middle">${pct(v)}</text><text class="c-note" x="${cx}" y="${cy - 12}" text-anchor="middle">+${fmt(f.today)} sets</text>`;
+        `<text class="c-note" x="${cx - 8}" y="${Y(a.from) + 14}" text-anchor="end">${pct(a.from)} left</text>`;
+      marks += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${a.v > 1 ? OVER : calm ? GOOD : LOAD}" stroke="${SURFACE}" stroke-width="2"/>` +
+        `<text class="c-val" x="${cx}" y="${cy - 25}" text-anchor="middle">${pct(a.v)}</text><text class="c-note" x="${cx}" y="${cy - 12}" text-anchor="middle">+${fmt(f.today)} sets</text>`;
     });
+    if (!after.length) pieces = `<path class="c-line" d="M${ml} ${n(Y(0))}H${W - mr}" stroke="${GOOD}" style="stroke-width:2.5"/>`;   // never trained: ready all week
+    // a piece that runs past Sunday comes back in on Monday: every piece is drawn a second time, one week to the left
+    const curve = `<g clip-path="url(#mc-plot)">${pieces}<g transform="translate(${n(-PW)} 0)">${pieces}</g></g>`;
     el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Fatigue of ${MUSCLES[m].name} through the week">` +
-      `<defs><clipPath id="cap-clip"><rect x="${ml}" y="0" width="${PW}" height="${Y(1)}"/></clipPath></defs>` +
-      (isWeek() ? '' : `<rect class="c-band" x="${X(state.tab * 24)}" y="${top - 30}" width="${PW / 7}" height="${base - top + 30}"/>`) +
-      ticks.map(v => `<line class="${v === 0 ? 'c-axis' : v === 1 ? 'c-cap' : 'c-grid'}" x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}"/>` +
-        `<text class="c-tick" x="${ml - 8}" y="${Y(v) + 4}" text-anchor="end">${pct(v)}</text>`).join('') +
+      `<defs><clipPath id="mc-plot"><rect x="${ml}" y="0" width="${PW}" height="${H}"/></clipPath><clipPath id="cap-clip"><rect x="${ml}" y="0" width="${PW}" height="${Y(1)}"/></clipPath>${defs}</defs>` +
+      (isWeek() ? '' : `<rect class="c-band" x="${X(state.tab * 24)}" y="${top - 30}" width="${PW / 7}" height="${base - top + 30}"/>`) + nowMark(X(nowHour()), top - 8, base, W - mr) + goal +
+      ticks.map(v => `<line class="${v === 0 ? 'c-axis' : 'c-grid'}" x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}"/>` +
+        `<text class="c-tick" x="${ax - 7}" y="${Y(v) + 4}" text-anchor="end">${pct(v)}</text>`).join('') +
       DAYS.map((d, i) => `<line class="c-axis" x1="${X(i * 24)}" x2="${X(i * 24)}" y1="${base}" y2="${base + 5}"/>` +
         `<text class="c-day${state.tab === i ? ' cur' : ''}" x="${X(i * 24 + 12)}" y="${H - 8}" text-anchor="middle">${d}</text>`).join('') +
-      `<path d="${area}" fill="${LOAD}" opacity=".12"/><path class="c-line" d="${line}" stroke="${LOAD}"/>` +
-      `<g clip-path="url(#cap-clip)"><path d="${area}" fill="${OVER}" opacity=".14"/><path class="c-line" d="${line}" stroke="${OVER}"/></g>${marks}` +
+      curve + `<g clip-path="url(#cap-clip)"><path d="${area}" fill="${OVER}" opacity=".14"/><path class="c-line" d="${line}" stroke="${OVER}" style="stroke-width:2.5"/></g>${marks}` +
       `<line class="c-xh" y1="${top - 30}" y2="${base}" visibility="hidden"/><circle class="c-dot" r="5" visibility="hidden"/>` +
       `<rect x="${ml}" y="0" width="${PW}" height="${H}" fill="transparent"/></svg>`;
-    follow(el.firstChild, ml, PW, X, Y, s, t => `<span>Fatigue ${pct(s[t])} of a full session</span>`);
+    follow(el.firstChild, ml, PW, X, Y, s, t => `<span>Fatigue ${pct(s[t])} of a full session</span><span>${s[t] > 1 ? 'Above a full session' : s[t] <= READY_LEVEL ? 'Ready to train again' : 'Recovering'}</span>`);
   }
 
   // ================= export =================
@@ -1249,9 +1321,9 @@
     });
 
     add('## The week per muscle');
-    add(table(['Muscle', 'Weekly sets (direct + indirect)', 'Sessions', 'Peak fatigue', 'Recovery time', 'Against the weekly goal'], [...KEYS].sort((x, y) => A.week[y].eff - A.week[x].eff).map(m => {
+    add(table(['Muscle', 'Weekly sets (direct + indirect)', 'Sessions', 'Avg fatigue going in', 'Peak fatigue', 'Recovery time', 'Against the weekly goal'], [...KEYS].sort((x, y) => A.week[y].eff - A.week[x].eff).map(m => {
       const w = A.week[m], p = peakOf(series(m));
-      return [name(m), w.eff ? both(w) : '0', w.days.length ? `${w.days.length} (${w.days.map(d => DAYS[d]).join(', ')})` : '0', w.eff ? `${pct(p.v)} (${DAYS[p.d]})` : '–', `${MUSCLES[m].recovery} h`, weekStatus(w.eff)[1]];
+      return [name(m), w.eff ? both(w) : '0', w.days.length ? `${w.days.length} (${w.days.map(d => DAYS[d]).join(', ')})` : '0', w.days.length ? pct(carryOf(m)) : '–', w.eff ? `${pct(p.v)} (${DAYS[p.d]})` : '–', `${MUSCLES[m].recovery} h`, weekStatus(w.eff)[1]];
     })));
 
     add('## What the dashboard marks');
@@ -1702,6 +1774,8 @@
 
   let resizeTimer;
   addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); }, 120); });
+  // the charts mark now: they are drawn again every few minutes, unless a tag is showing on one
+  setInterval(() => { if (tip.hidden && !document.hidden) { drawChart(); drawBody(); drawDayBody(); } }, 5 * 60 * 1000);
 
   VIEWS.forEach(view => { buildBody($('body-' + view), view); buildBody($('mini-' + view), view, true); });
 

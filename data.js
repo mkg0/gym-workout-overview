@@ -158,7 +158,8 @@ window.WO_DATA = (() => {
     setSeconds: 45,     // time one set takes; with the rests it gives the length of a session
     switchSeconds: 15,  // time a round of a superset takes more, for going from one exercise to the other and back
     weekKeep: 1 / 3,    // work under this share of the profile's weekly goal only keeps the muscle that is there ("Maintenance"); a profile may give its own
-    workMuscles: 10,    // the week's work is read from this many muscles: the ones that get the most sets
+    carryTones: [0.05, 0.1, 0.25],   // fatigue a muscle carries into its sessions, as shares of a full session: where its mark is yellow, orange and red (green at none; the colour runs smoothly between them)
+    workMuscles: 8,     // the week's work is read from this many muscles: the ones that get the most sets
     weekHigh: 0.5,      // this far on the way from the weekly goal to the upper limit, the work counts as high
     sets: 3,            // sets of an exercise that does not give its own
     reps: '8–15',       // reps of an exercise that does not give its own

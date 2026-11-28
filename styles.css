@@ -24,6 +24,7 @@
   /* the other steps of "how intense it is", from easy to too much, around that green */
   --cool: #62b4f4; --warm: #f6b43f; --hot: #ee5c47;
   --star: #f2a516;        /* the star of a muscle that is a target for growth */
+  --yellow: #f1cd2b; --orange: #f08b25;   /* between the good and the hot colour, on the spectrum of the fatigue a muscle carries in */
   /* the muscles an exercise works: violet for the primary ones; blue for the ones that help, a full blue
      for a strong secondary and a pale one for a secondary. On the shaded figures two violets one step
      apart look alike; a step in hue holds. */
@@ -401,8 +402,8 @@ li.drop-below::after { bottom: -1px; }
 .n-none { padding: 6px 0; color: var(--muted); font-weight: 500; }
 
 /* weekly volume */
-.vchart { --c1: 166px; --c3: 40px; --gap: 12px; }
-.v-row { display: grid; grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); column-gap: var(--gap); align-items: center; height: 28px; position: relative; cursor: pointer; }
+.vchart { --c1: 166px; --c3: 40px; --c4: 66px; --gap: 12px; }
+.v-row { display: grid; grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3) var(--c4); column-gap: var(--gap); align-items: center; height: 28px; position: relative; cursor: pointer; }
 @media (hover: hover) { .v-row:not(.v-axis):hover { background: var(--wash); } }
 .v-who { display: flex; align-items: center; min-width: 0; height: 100%; }
 .v-name { flex: 1; min-width: 0; height: 100%; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -436,13 +437,17 @@ li.drop-below::after { bottom: -1px; }
 #volume .key i.k-h, .key i.k-b { height: 6px; }   /* both swatches as thick as the bars */
 .v-bar .ov { background: var(--over); }
 .v-val { text-align: right; font-size: 13.5px; }
+/* the fatigue the muscle carries into its sessions, on average, with a dot in its tone */
+.v-carry { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 13px; color: var(--muted); }
+.v-carry .dot { width: 8px; height: 8px; border-radius: 50%; }
+.key .k-carry i { width: 44px; height: 6px; }   /* the spectrum of its colours, as a strip */
 .v-axis { height: 24px; cursor: default; align-items: end; }
 .v-ticks { position: relative; height: 18px; }
 .v-ticks span { position: absolute; bottom: 3px; transform: translateX(-50%); font-size: 11.5px; font-weight: 500; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
 .v-ticks span:first-child { transform: none; }
 .v-unit { font-size: 11.5px; color: var(--muted); text-align: right; padding-bottom: 3px; }
 .v-rows { position: relative; padding: 4px 0; }
-.v-grid { position: absolute; top: 0; bottom: 0; left: calc(var(--c1) + var(--gap)); right: calc(var(--c3) + var(--gap)); pointer-events: none; }
+.v-grid { position: absolute; top: 0; bottom: 0; left: calc(var(--c1) + var(--gap)); right: calc(var(--c3) + var(--c4) + 2 * var(--gap)); pointer-events: none; }
 .v-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hair); }
 .v-grid b { position: absolute; top: 0; bottom: 0; background: var(--wash); }
 .v-grid b.hi, .key i.k-z.k-z2 { background: color-mix(in srgb, var(--wash) 45%, transparent); }   /* high: paler than the recommended band */
@@ -452,7 +457,7 @@ li.drop-below::after { bottom: -1px; }
 .chart { display: block; overflow: visible; fill: var(--text); font-variant-numeric: tabular-nums; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .c-grid { stroke: var(--hair); stroke-width: 1; }
 .c-axis { stroke: rgba(23, 21, 31, 0.22); stroke-width: 1; }
-.c-cap { stroke: var(--text); stroke-width: 1; stroke-dasharray: 4 4; }
+.c-now { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.75; }   /* now, on a chart of fatigue */
 .c-band { fill: var(--wash); }
 .c-good { fill: var(--good); }                /* the recommended range, on the axis */
 .c-zone { fill: rgba(23, 21, 31, 0.13); }     /* the rest of the axis */
@@ -585,7 +590,7 @@ h3 + .key { margin: 6px 0 2px; }
   .fold { margin-top: 44px; }
   .fold h3 button { flex-wrap: wrap; text-align: left; }
   .mt-row { grid-template-columns: 124px minmax(0, 1fr) 40px; gap: 10px; }
-  .vchart { --c1: 140px; --gap: 8px; }
+  .vchart { --c1: 132px; --c3: 34px; --c4: 62px; --gap: 8px; }
   .v-name { font-size: 13px; }
   .tiles.three { grid-template-columns: minmax(0, 1fr); }
 }

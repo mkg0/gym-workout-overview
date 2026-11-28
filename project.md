@@ -143,10 +143,15 @@ exercises, and closes back to them.
   again.
 - Four figures: sets per week against the goal, sessions, peak fatigue and
   recovery time.
-- **Fatigue through the week:** the muscle's fatigue hour by hour. Each session
-  is marked with its peak and the sets it adds, the level of one full session
-  is drawn in, and a session that came before the muscle had recovered is
-  flagged with the fatigue still left.
+- **Fatigue through the week:** the muscle's fatigue hour by hour, drawn as
+  the body's is. The curve tells apart the hours the muscle is still
+  recovering and the hours it is ready to be trained again, and marks a stretch
+  that the next session cuts short. The ready level and the upper limit, one
+  full session, are drawn in, and the heading says how many hours it takes to
+  be ready again. Each session is marked with its peak and the sets it adds,
+  and a session that came before the muscle had recovered is flagged with the
+  fatigue still left. A broken line marks where the week is now. Pointing
+  along the curve gives the level at that hour.
 - **What hits it:** every exercise that contributes, with the day, its role and
   the sets it adds.
 
@@ -171,7 +176,8 @@ it or above it:
 - **Body fatigue:** how much the session adds to whole-body fatigue, and its
   course from going into the session to the next one: the level it starts at,
   the moment the body is ready for a session again, and whether that is before
-  the next one. Pointing along the curve gives the level at that hour.
+  the next one. Where now falls between those hours, a broken line marks it.
+  Pointing along the curve gives the level at that hour.
 
 Under them, folded away until it is opened:
 - **Fatigue after: carried in, then today:** one row per muscle the session
@@ -185,7 +191,7 @@ session's muscles will be.
 ### Weekly volume
 - **Weekly work:** how much work the week holds, on one scale of five steps:
   maintenance, light, recommended, high and too much. It is read from the
-  weekly sets of the ten muscles the person trains the most, and the steps
+  weekly sets of the eight muscles the person trains the most, and the steps
   follow the person's profile. The scale carries no figure. Pointing at a step
   says what a week on it does. Pointing at the week's mark says the sets the
   counted muscles get on average, which step the week is on and where the
@@ -198,6 +204,10 @@ session's muscles will be.
 - The recommended and the high range are marked behind the bars. Pointing at
   a muscle says which of the five steps its week is on and how many sets the
   next one is away.
+- Beside its sets, every muscle says how much fatigue it carries, on average,
+  going into the sessions that train it, with a mark whose colour runs from
+  green through yellow and orange to red as the figure rises. Pointing at the
+  muscle gives the figure day by day.
 - A muscle can be starred as a target for growth. Starred muscles are listed
   first, as a group of their own above the rest of the ranking, and are told
   apart from the others. The stars are kept in the browser and
@@ -207,7 +217,8 @@ session's muscles will be.
 - A sentence on when the body is most and least tired, and which session it is
   least ready for.
 - **Body fatigue through the week:** one curve for the whole body, hour by
-  hour, with every session and every rest day marked. Pointing at a session's
+  hour, with every session and every rest day marked, and a broken line where
+  the week is now. Pointing at a session's
   mark gives its name, its sets and exercises, how long it takes, and body
   fatigue going in and after. The curve tells apart
   the hours the body is still recovering from a session and the hours it is
@@ -283,7 +294,8 @@ out from those files when the page loads. Change a value, reload, and the page f
 | Time a round of a superset takes more, for changing between its two exercises | 15 seconds | `MODEL.switchSeconds` |
 | Share of the weekly goal under which work counts as maintenance | a third; half for the Senior profile | `MODEL.weekKeep`, a profile's `weekKeep` |
 | How far from the weekly goal to the upper limit work counts as high | halfway | `MODEL.weekHigh` |
-| Muscles the week's work is read from: the most trained ones | 10 | `MODEL.workMuscles` |
+| Muscles the week's work is read from: the most trained ones | 8 | `MODEL.workMuscles` |
+| Fatigue a muscle carries into its sessions at which its mark is yellow, orange and red | 5%, 10%, 25% | `MODEL.carryTones` |
 | Recommended readiness going into a session | 90% or more | `MODEL.readyGood` |
 | Share of the needed sets from which a session is productive; share of a full session from which it is heavy | 50%; 90% | `MODEL.productive` |
 | How fast the effect of extra sets fades (1 = not at all) | 0.5, a square root | `MODEL.returns` |
@@ -311,11 +323,11 @@ The profile for the person's age sets the rest (`PROFILES`):
 - **Masters and Senior values are estimates.** Research supports the
   direction (lower volume still works, recovery may be slower) but gives no
   exact numbers for these ages.
-- **Weekly work.** Counted are the ten muscles with the most sets in the
+- **Weekly work.** Counted are the eight muscles with the most sets in the
   week. Their weekly sets are averaged, every muscle counting the same, and
   the average is read on the five steps. It answers whether the muscles a person trains get
   enough work; it does not see the muscles that are left out, which the chart
-  under it shows. Ten is a choice: research gives no number of muscles a
+  under it shows. Eight is a choice: research gives no number of muscles a
   person trains.
 - **The five steps.** For the week's work and for one muscle alike: under a
   third of the weekly goal the work counts as maintenance (half the goal for
@@ -326,6 +338,15 @@ The profile for the person's age sets the rest (`PROFILES`):
   come from the profile. The two other marks are a judgement: research gives
   the direction (little is needed to keep muscle; more sets give more growth,
   each one adding less) but no sharp steps, and no agreed upper end.
+- **Fatigue a muscle carries in.** Going into a session that trains it, a
+  muscle carries what earlier days left in it, as a share of a full session.
+  The figure in the chart of weekly sets is the average over the days the
+  muscle is trained, every day counting the same, whether the muscle is a
+  primary mover that day or only helps. Its colour is a spectrum: green at
+  none, yellow at 5%, orange at 10%, the level under which a muscle counts as
+  ready, and red from 25%, the share that counts as not recovered. The 5% is
+  a choice. An average can hide one day that is higher; the day-by-day figures
+  show it.
 - **Session length.** Every set takes the set time and is followed by its
   exercise's rest, except the last set of the session. Warm-up is not counted.
 - **Supersets.** A round is one set of each of the two exercises. It lasts as
