@@ -39,10 +39,12 @@ before any training data exists.
 - **One muscle.** Click any muscle for its week: what trains it, when its
   fatigue peaks, and whether it is trained again before it has recovered.
 - **Edit.** Change a program on the page: add, remove, reorder and move
-  exercises, name sessions, start new programs. The figures and charts follow
+  exercises, pair two as a superset, name sessions, start new programs. The figures and charts follow
   every change at once.
 - **Export.** Copy the week as text to hand to an AI assistant or a coach for
   a review.
+- **On a phone.** The page fits a narrow screen and works by touch: tap a
+  muscle or an exercise, slide a finger along a curve.
 
 ## Use it
 

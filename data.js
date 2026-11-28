@@ -145,7 +145,7 @@ window.WO_DATA = (() => {
   const PROFILES = [
     { name: 'Adult',   from: 18, weekMin: 10, weekMax: 20, sessionSets: 10, recovery: 1 },
     { name: 'Masters', from: 40, weekMin: 10, weekMax: 18, sessionSets: 9,  recovery: 1.15 },
-    { name: 'Senior',  from: 60, weekMin: 8,  weekMax: 15, sessionSets: 8,  recovery: 1.3 },
+    { name: 'Senior',  from: 60, weekMin: 8,  weekMax: 15, sessionSets: 8,  recovery: 1.3, weekKeep: 0.5 },   // older people need more to keep muscle: half the goal, where the others need a third
   ];
 
   // The rules that are the same for every profile.
@@ -156,6 +156,10 @@ window.WO_DATA = (() => {
     rehitLoad: 2,       // smallest new load, in effective sets, for that to count
     restSeconds: 120,   // rest between sets when an exercise does not give its own
     setSeconds: 45,     // time one set takes; with the rests it gives the length of a session
+    switchSeconds: 15,  // time a round of a superset takes more, for going from one exercise to the other and back
+    weekKeep: 1 / 3,    // work under this share of the profile's weekly goal only keeps the muscle that is there ("Maintenance"); a profile may give its own
+    workMuscles: 10,    // the week's work is read from this many muscles: the ones that get the most sets
+    weekHigh: 0.5,      // this far on the way from the weekly goal to the upper limit, the work counts as high
     sets: 3,            // sets of an exercise that does not give its own
     reps: '8–15',       // reps of an exercise that does not give its own
     // what the day block marks as the recommended range for a good session

@@ -56,6 +56,10 @@
     rule('rehitLoad', v => v >= 0, 2, 'a number of sets');
     rule('restSeconds', v => v >= 0, 120, 'a number of seconds');
     rule('setSeconds', v => v > 0, 45, 'a number of seconds above 0');
+    rule('switchSeconds', v => v >= 0, 15, 'a number of seconds');
+    rule('weekKeep', v => v > 0 && v < 1, 1 / 3, 'a share of the weekly goal, between 0 and 1');
+    rule('workMuscles', v => Number.isInteger(v) && v >= 1, 10, 'a whole number of muscles, 1 or more');
+    rule('weekHigh', v => v > 0 && v < 1, 0.5, 'a share of the way from the weekly goal to the upper limit, between 0 and 1');
     rule('sets', v => v > 0, 3, 'a number of sets above 0');
     if (typeof MODEL.reps !== 'string' && !num(MODEL.reps)) { out.push('MODEL.reps should be the usual reps, such as \'8–15\'. Using 8–15.'); MODEL.reps = '8–15'; }
     const okSets = v => { const r = [].concat(v); return r.length >= 1 && r.length <= 2 && r.every(n => num(n) && n > 0); };
@@ -133,6 +137,12 @@
           if (e.rest != null && !(num(e.rest) && e.rest >= 0)) out.push(`${EXERCISES[e.id].name} in “${name}” (“${p.name}”) has a rest time that is not a number of seconds. Using the usual rest.`);
           return entry(e);
         });
+        // a superset is two exercises: the mark is on the second, so it needs one before it that is not in one already
+        exercises.forEach((e, i) => {
+          if (!e.superset || (i && !exercises[i - 1].superset)) return;
+          out.push(`${EXERCISES[e.id].name} in “${name}” (“${p.name}”) cannot be a superset: ${i ? 'a superset is two exercises, and the one before it is in one already' : 'there is no exercise before it'}.`);
+          join(e, false);
+        });
         return exercises.length ? { name, exercises } : null;   // a day with nothing left in it is a rest day
       });
     });
@@ -147,8 +157,13 @@
     const ex = EXERCISES[e.id], range = [].concat(e.sets ?? ex.sets ?? MODEL.sets), lo = Math.min(...range), hi = Math.max(...range);
     const rest = typeof e.rest === 'number' && isFinite(e.rest) && e.rest >= 0 ? e.rest : ex.rest;
     const own = { sets: (lo + hi) / 2, setsText: lo === hi ? String(lo) : `${lo}–${hi}`, reps: String(e.reps ?? ex.reps ?? MODEL.reps ?? '') };
-    return { id: e.id, ...own, own, rest, src: e };
+    return { id: e.id, ...own, own, rest, superset: !!e.superset, src: e };
   }
+  // A superset is two exercises done in turn, each in the other's rests. The second of the two
+  // carries the mark: `superset: true` says it is done with the exercise before it.
+  function join(e, on) { e.superset = on; if (on) e.src.superset = true; else delete e.src.superset; }
+  // The blocks of a session: an exercise on its own, or the two of a superset.
+  const blocksOf = ex => ex.reduce((a, e) => (e.superset && a.length ? a[a.length - 1].push(e) : a.push([e]), a), []);
 
   // Colours come from the stylesheet (custom properties on :root), so the figures, the charts and
   // the page share one set. Load runs light to dark in one warm hue.
@@ -267,22 +282,23 @@
 
   // ---- figures: a flat tone per muscle, under a shaded render of the model that gives it form ----
   const VIEWS = ['front', 'back'];
-  function buildBody(svg, view) {
+  function buildBody(svg, view, mini) {
     svg.setAttribute('viewBox', '14 5 174 434');
     const { sil, detail, bone } = BODY.views[view];
     // a region whose muscle is not in the data is drawn like the rest of the body
     const shapes = BODY.views[view].shapes.filter(s => MUSCLES[s.m]);
     const other = BODY.views[view].other + BODY.views[view].shapes.filter(s => !MUSCLES[s.m]).map(s => s.d).join('');
-    svg.innerHTML =
+    // the small figures (mini) use the clip and the stripes of the large ones, and have nothing to click
+    svg.innerHTML = (mini ? '' :
       `<defs><clipPath id="clip-${view}"><path d="${sil}" clip-rule="evenodd"/></clipPath>` +
       // fine stripes: the fill of a muscle that gets no sets in the week
       `<pattern id="none-${view}" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-      `<rect width="3.4" height="3.4" fill="${REST}"/><rect width="1.25" height="3.4" fill="${NONE}"/></pattern></defs>` +
+      `<rect width="3.4" height="3.4" fill="${REST}"/><rect width="1.25" height="3.4" fill="${NONE}"/></pattern></defs>`) +
       `<path class="b-base" d="${sil}"/><path class="b-rest" d="${other}"/>` +
       shapes.map(s => `<path class="rm" data-m="${s.m}" d="${s.d}"/>`).join('') +
       `<image class="b-shade" href="img/body-${view}.webp" width="${BODY.W}" height="${BODY.H}" clip-path="url(#clip-${view})"/>` +
       `<path class="b-line" d="${detail}${bone}"/><path class="b-sil" d="${sil}"/>` +
-      shapes.map(s => `<path class="bm" data-m="${s.m}" d="${s.d}"/>`).join('');
+      (mini ? '' : shapes.map(s => `<path class="bm" data-m="${s.m}" d="${s.d}"/>`).join(''));
   }
 
   function paintBody() {
@@ -296,7 +312,19 @@
       p.classList.toggle('sel', p.dataset.m === state.muscle);
       p.classList.toggle('hov', p.dataset.m === state.hoverMuscle);
     });
+    showDock();
   }
+
+  // On a phone the exercises are under the figures, so holding one would change figures that are out
+  // of view. While that is so and the list is on the screen, the figures float in small in a corner;
+  // a tap on them goes to the large ones.
+  const PHONE = matchMedia('(max-width: 760px)');
+  let figsSeen = true, listSeen = false;
+  function showDock() { $('dock').hidden = !(PHONE.matches && !figsSeen && listSeen && shown()); }
+  new IntersectionObserver(([e]) => { figsSeen = e.isIntersecting; showDock(); }, { threshold: 0.35 }).observe(document.querySelector('.figs'));
+  new IntersectionObserver(([e]) => { listSeen = e.isIntersecting; showDock(); }).observe($('side'));
+  PHONE.addEventListener('change', showDock);
+  $('dock').addEventListener('click', () => $('stage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
 
   // The scale uses the figures' own colours: a strip from no load to the limit, then a block for "over".
   // On a training day it carries the switch between fatigue after the session (the default) and before it.
@@ -361,12 +389,28 @@
   // ---- rest times and the length of a session ----
   // Every set takes SET_S and is followed by its exercise's rest, except the last set of the session.
   // A rest time set on the page is kept in this browser, by exercise, and takes the place of the data's.
-  const SET_S = MODEL.setSeconds, REST_S = MODEL.restSeconds;
+  const SET_S = MODEL.setSeconds, REST_S = MODEL.restSeconds, SWITCH_S = MODEL.switchSeconds;
   let rests = {};
   try { rests = JSON.parse(localStorage.getItem('wo-rest') || '{}') || {}; } catch {}
   const restOf = e => (Number.isFinite(rests[e.id]) ? rests[e.id] : e.rest ?? REST_S);
   const exSeconds = e => e.sets * (SET_S + restOf(e));
-  const daySeconds = d => { const ex = P.days[d]?.exercises || []; return ex.length ? ex.reduce((a, e) => a + exSeconds(e), 0) - restOf(ex[ex.length - 1]) : 0; };
+  // In a superset a round is one set of each. It lasts as long as the one of the two that needs
+  // longer for a set and its rest (and no less than the two sets), so each still has its own rest
+  // between its own sets, with the other's set inside it; going from one to the other and back
+  // adds SWITCH_S to it. Sets that one has more of than the other are done on their own after the rounds.
+  // secs = the block from its first set to the end of its last rest; last = that last rest;
+  // spans = what each of its exercises takes: in a superset the first takes what it would on its
+  // own, and the second what it adds to that, which is little when its sets fit in the first one's rests
+  function blockTime([a, b]) {
+    if (!b) return { secs: exSeconds(a), last: restOf(a), spans: [exSeconds(a)] };
+    const rounds = Math.min(a.sets, b.sets), rest = Math.max(SET_S + restOf(a), SET_S + restOf(b), 2 * SET_S) - 2 * SET_S, more = a.sets >= b.sets ? a : b;
+    const alone = Math.abs(a.sets - b.sets) * (SET_S + restOf(more)), secs = rounds * (2 * SET_S + SWITCH_S + rest) + alone;
+    return { secs, last: alone ? restOf(more) : rest, spans: [exSeconds(a), secs - exSeconds(a)] };
+  }
+  const listSeconds = ex => { const bl = blocksOf(ex).map(blockTime); return bl.length ? bl.reduce((a, b) => a + b.secs, 0) - bl[bl.length - 1].last : 0; };
+  const daySeconds = d => listSeconds(P.days[d]?.exercises || []);
+  const spansOf = ex => blocksOf(ex).flatMap(b => blockTime(b).spans);   // by exercise, in the order of the session
+  const savedSeconds = ex => (ex.length ? ex.reduce((a, e) => a + exSeconds(e), 0) - restOf(ex[ex.length - 1]) - listSeconds(ex) : 0);   // what its supersets take off a session
   const minutes = s => Math.round(s / 60);
   const length = s => (minutes(s) < 60 ? `${minutes(s)} min` : `${Math.floor(minutes(s) / 60)} h ${minutes(s) % 60} min`);
   const clock = s => `${Math.floor(s / 60)}:${two(Math.round(s % 60))}`;
@@ -393,45 +437,63 @@
   const setsLabel = e => (e.reps ? `${e.setsText} × ${esc(e.reps)}` : `${e.setsText} sets`);
 
   // ---- exercises ----
-  const HINT = '<p class="x-hint">Point at an exercise to see the muscles it works. Click to hold it and set its sets, reps and rest.</p>';
+  // a screen that is touched has nothing to point with: there a tap holds an exercise
+  const TOUCH = matchMedia('(hover: none)').matches;
+  const HINT = `<p class="x-hint">${TOUCH ? 'Tap an exercise to see the muscles it works and to set its sets, reps and rest. Tap it again to let go.' : 'Point at an exercise to see the muscles it works. Click to hold it and set its sets, reps and rest.'}</p>`;
   const listHead = (title, n, time) => `<div class="x-head"><h3>${title}</h3>${n ? `<span>${fmt(n)} sets${time ? `, about ${time}` : ''}</span>` : ''}</div>`;
 
   const changed = e => edited(e) || Number.isFinite(rests[e.id]);   // sets, reps or rest set on the page
   const RESET = ' <button data-edit="reset" aria-label="Reset sets, reps and rest">Reset</button>';
   // an exercise's name, and under it the muscles it works: the primary ones, then the strong
   // secondary ones, a shade darker, then the secondary ones
-  function exName(ex) {
+  function exName(ex, time = '') {
     const ms = Object.entries(ex.muscles), names = keep => ms.filter(keep).map(([m]) => `<span data-m="${m}">${MUSCLES[m].name}</span>`).join(', ');
     const strong = names(([, w]) => roleOf(w) === 3).toLowerCase(), light = names(([, w]) => roleOf(w) === 2).toLowerCase();
     const sec = [strong && `<span class="x-mid">${strong}</span>`, light].filter(Boolean).join(', ');
-    return `<span class="x-main"><b>${ex.name}</b><span class="x-m"><span class="x-prim">${names(([, w]) => w >= 1)}</span>${sec ? ` <span class="x-sec">+ ${sec}</span>` : ''}</span></span>`;
+    return `<span class="x-main"><b>${ex.name}${time}</b><span class="x-m"><span class="x-prim">${names(([, w]) => w >= 1)}</span>${sec ? ` <span class="x-sec">+ ${sec}</span>` : ''}</span></span>`;
   }
   const GRIP = '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M3 3h.01M7 3h.01M3 8h.01M7 8h.01M3 13h.01M7 13h.01"/></svg>';
   const CROSS = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
-  function exRow(d, i) {
-    const e = P.days[d].exercises[i], ex = EXERCISES[e.id], held = sameRef(state.pinEx, { d, i }), ed = state.edit, last = P.days[d].exercises.length - 1;
+  // One exercise of a session. no = the number of its block, of `blocks` in the session; pair = 0 for
+  // an exercise on its own, 1 and 2 for the first and the second of a superset, which share a number.
+  function exRow(d, i, no, blocks, pair) {
+    const list = P.days[d].exercises, e = list[i], ex = EXERCISES[e.id], held = sameRef(state.pinEx, { d, i }), ed = state.edit;
+    const other = pair ? list[pair === 1 ? i + 1 : i - 1] : null, thru = pair === 1 ? ' x-thru' : '';
+    const span = spansOf(list)[i];
+    const alone = `${e.setsText} ${e.sets === 1 ? 'set' : 'sets'} of ${SET_S} s, each followed by its rest`, both = other && clock(blockTime(pair === 1 ? [e, other] : [other, e]).secs);
+    const tip = pair === 2 ? `What it adds to the session. Its sets are done in the rests of ${EXERCISES[other.id].name}, so they add only the change between the two and what does not fit in those rests. The two take ${both} together.`
+      : `About how long it takes: ${alone}.` + (pair ? ` ${EXERCISES[other.id].name} is done in its rests: the two take ${both} together.` : '');
+    const time = ` <span class="x-time" title="${attr(tip)}">(${pair === 2 ? '+' : ''}${clock(span)})</span>`;
     // while the program is being changed: a grip to drag the row by, a cross that takes it out, and,
-    // for the exercise that is held, its place in the session and the day it is on
-    const place = !ed ? '' : `<div class="x-edit x-move"><span class="x-cell"><span>Order</span><button data-shift="-1" aria-label="Move up"${i ? '' : ' disabled'}>↑</button>` +
-      `<button data-shift="1" aria-label="Move down"${i < last ? '' : ' disabled'}>↓</button></span><span class="x-cell"><span>Move to</span>` +
-      DAYS.map((wd, k) => (k === d ? '' : `<button class="x-day" data-to="${k}" aria-label="Move to ${DAY_NAMES[k]}">${wd}</button>`)).join('') + `</span></div>`;
-    return `<li>${ed ? `<span class="x-grip" data-grip title="Drag to change the order">${GRIP}</span>` : ''}` +
-      `<button class="xrow${held ? ' held' : ''}" data-d="${d}" data-i="${i}" aria-pressed="${held}"><span class="x-no">${i + 1}</span>` +
-      `${exName(ex)}<span class="x-sets">${setsLabel(e)}</span>${held ? '<span class="x-held">Held</span>' : ''}</button>` +
+    // for the exercise that is held, its place in the session, the day it is on and its superset
+    const free = k => list[k] && !list[k].superset && !list[k + 1]?.superset;   // an exercise on its own
+    const place = !ed ? '' : `<div class="x-edit x-move${thru}"><span class="x-cell"><span>Order</span><button data-shift="-1" aria-label="Move up"${no ? '' : ' disabled'}>↑</button>` +
+      `<button data-shift="1" aria-label="Move down"${no < blocks - 1 ? '' : ' disabled'}>↓</button></span><span class="x-cell"><span>Move to</span>` +
+      DAYS.map((wd, k) => (k === d ? '' : `<button class="x-day" data-to="${k}" aria-label="Move to ${DAY_NAMES[k]}">${wd}</button>`)).join('') + `</span>` +
+      (pair ? `<span class="x-cell"><span>Superset</span><button class="x-day" data-join="off" aria-label="End the superset with ${attr(EXERCISES[other.id].name)}">End</button></span>`
+        : free(i - 1) || free(i + 1) ? `<span class="x-cell"><span>Superset</span>` +
+          (free(i - 1) ? `<button class="x-day" data-join="up" aria-label="Do it as a superset with ${attr(EXERCISES[list[i - 1].id].name)}, the exercise above">With above</button>` : '') +
+          (free(i + 1) ? `<button class="x-day" data-join="down" aria-label="Do it as a superset with ${attr(EXERCISES[list[i + 1].id].name)}, the exercise below">With below</button>` : '') + `</span>` : '') + `</div>`;
+    return (ed && pair !== 2 ? `<span class="x-grip" data-grip title="Drag to change the order">${GRIP}</span>` : '') +
+      `<button class="xrow${held ? ' held' : ''}${pair ? (pair === 1 ? ' x-top' : ' x-bot') : ''}" data-d="${d}" data-i="${i}" aria-pressed="${held}"><span class="x-no">${pair === 2 ? '' : no + 1}</span>` +
+      `${exName(ex, time)}<span class="x-sets">${setsLabel(e)}</span>` +
+      (pair === 2 || held ? `<span class="x-tags">${pair === 2 ? '<span class="x-ss">Superset</span>' : ''}${held ? '<span class="x-held">Held</span>' : ''}</span>` : '') + `</button>` +
       (ed ? `<button class="x-del" data-del="${i}" aria-label="Remove ${attr(ex.name)}" title="Remove">${CROSS}</button>` : '') +
       // while it is held, its sets, reps and rest time can be set
       // (one row; a single Reset under it puts all three back)
-      (held ? `<div class="x-edit"><span class="x-cell"><span>Sets</span><button data-sets="-1" aria-label="One set fewer">−</button><b class="fig">${e.setsText}</b><button data-sets="1" aria-label="One set more">+</button></span>` +
+      (held ? `<div class="x-edit${thru}"><span class="x-cell"><span>Sets</span><button data-sets="-1" aria-label="One set fewer">−</button><b class="fig">${e.setsText}</b><button data-sets="1" aria-label="One set more">+</button></span>` +
         `<span class="x-cell"><span>Reps</span><input data-reps value="${attr(e.reps)}" size="6" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Reps per set"></span>` +
         `<span class="x-cell x-pause"><span>Rest</span><button data-rest="-15" aria-label="15 seconds less rest between sets">−</button><b class="fig">${clock(restOf(e))}</b>` +
         `<button data-rest="15" aria-label="15 seconds more rest between sets">+</button></span></div>` +
-        `<p class="x-all">These hold on every day this exercise is in.${changed(e) ? RESET : ''}</p>${place}` : '') + `</li>`;
+        `<p class="x-all${thru}">These hold on every day this exercise is in.${changed(e) ? RESET : ''}</p>${place}` : '');
   }
+  // the rows of a session: one item for an exercise on its own, one for the two of a superset
+  const exList = d => { const list = P.days[d].exercises; return blocksOf(list).map((b, no, all) => `<li${b.length > 1 ? ' class="x-pair"' : ''}>${b.map((e, n) => exRow(d, list.indexOf(e), no, all.length, b.length > 1 ? n + 1 : 0)).join('')}</li>`).join(''); };
 
   // one session: a heading and its exercises
   const session = (d, title) => listHead(title, daySets(d), length(daySeconds(d))) +
     (state.edit ? `<label class="e-field x-name"><span>Session name</span><input data-dname value="${attr(P.days[d].name)}" maxlength="40" autocomplete="off" spellcheck="false"></label>` : '') +
-    `<ol class="x-list">${P.days[d].exercises.map((_, i) => exRow(d, i)).join('')}</ol>`;
+    `<ol class="x-list">${exList(d)}</ol>`;
 
   // ---- changing the program on the page ----
   // A step that cannot be taken back asks first, in its own place: the button turns into the question.
@@ -473,7 +535,7 @@
     let html;
     if (isWeek()) html = weekPlan();
     else if (P.days[d]) html = session(d, 'Exercises') + (!ed ? HINT : addField() +
-      `<p class="x-hint">Drag an exercise by its grip to change the order. Click one to set its sets, reps and rest, or to move it to another day.</p>` +
+      `<p class="x-hint">Drag an exercise by its grip to change the order. ${TOUCH ? 'Tap' : 'Click'} one to set its sets, reps and rest, to move it to another day, or to do it as a superset with the one beside it.</p>` +
       `<p class="e-acts">${ask('rest', 'Make this a rest day', `Take out this session and its ${n} ${plural(n, 'exercise', 'exercises')}?`, 'Take out')}</p>`);
     else {
       const next = [1, 2, 3, 4, 5, 6].map(n => (d + n) % 7).find(n => P.days[n]);
@@ -501,7 +563,7 @@
   const series = m => Array.from({ length: WEEK_H + 1 }, (_, t) => A.at(m, t) / SESSION_CAP);
   const peakOf = s => { const v = Math.max(...s), t = s.indexOf(v); return { v, t, d: Math.min(6, Math.floor(t / 24)) }; };
 
-  // ---- notes: the day, or the week at a glance ----
+  // ---- notes: what can be said about the day (the week has its own sections under it) ----
   const noteRow = (m, label, frac, over) => `<li><button data-muscle="${m}" data-note><span class="n-name">${MUSCLES[m].name}</span>` +
     (frac == null ? '' : `<span class="n-bar"><i class="${over ? 'ov' : ''}" style="width:${Math.min(100, frac * 100).toFixed(1)}%"></i></span>`) +
     `<span class="n-val fig">${label || ''}</span></button></li>`;
@@ -509,14 +571,10 @@
     (ms.length ? `<ul>${ms.map(m => noteRow(m, ...f(m))).join('')}</ul>` : `<p class="n-none">None</p>`) + `</div>`;
 
   function renderNotes() {
-    if (!isWeek()) { $('notes').innerHTML = P.days[state.tab] ? dayBlock(state.tab) : restBlock(state.tab); return void drawDayBody(); }
-    const by = s => KEYS.filter(m => weekStatus(A.week[m].eff)[0] === s).sort((a, b) => A.week[b].eff - A.week[a].eff);
-    const scale = Math.max(WEEK_MAX * WEEK_SCALE, ...KEYS.map(m => A.week[m].eff)), f = m => [fmt(A.week[m].eff), A.week[m].eff / scale, A.week[m].eff > WEEK_MAX];
-    const over = by('over'), none = by('none');
-    $('notes').innerHTML = secHead('Week at a glance', count(over, 'muscle is', 'muscles are', 'over the weekly limit', 'No muscle is over the weekly limit.') +
-      (none.length ? ' ' + count(none, 'gets', 'get', 'no sets at all') : '')) +
-      `<div class="n-grid">${noteList('More than useful', `more than ${WEEK_MAX} sets`, over, f) + noteList('Not trained', 'no sets at all', none, () => ['', null, false]) +
-        noteList('Below goal', `fewer than ${WEEK_MIN} sets`, by('low'), f) + noteList('Goal reached', `${WEEK_MIN} to ${WEEK_MAX} sets`, by('ok'), f)}</div>`;
+    $('notes').hidden = isWeek();
+    if (isWeek()) return void ($('notes').innerHTML = '');
+    $('notes').innerHTML = P.days[state.tab] ? dayBlock(state.tab) : restBlock(state.tab);
+    drawDayBody();
   }
 
   // What can be said about one training day: how hard it is, where it sits in the week, how ready the
@@ -556,11 +614,10 @@
     const ready = bodyWeek().ready.find(r => r.d === d), wasted = rows.reduce((a, r) => a + r.wasted, 0), secs = daySeconds(d);
     const lead = `${fmt(mine)} sets in ${ex.length} ${plural(ex.length, 'exercise', 'exercises')}, ${place}.`;
     const n = main.length, of = r => `${names([r.m])} (${fmt(r.today)} of ${fmt(r.need)})`;
-    let why = !short.length ? `Every muscle it trains directly gets the sets it needs from this session to reach its weekly goal (${n} ${plural(n, 'muscle', 'muscles')}).`
-      : `The ${n} ${plural(n, 'muscle', 'muscles')} it trains directly get ${pct(dose)} of the sets they need from this session to reach their weekly goal` +
-        (RETURNS < 1 ? `, which gives about ${pct(effect)} of the effect, as the first sets count the most. ` : '. ') +
-        `${n - short.length} of them get all their sets. Furthest short: ${short.slice(0, 2).map(of).join(' and ')}.`;
-    if (kind === 'heavy') why += ` ${cap(names([most.m]))} ${MUSCLES[most.m].name.endsWith('s') ? 'get' : 'gets'} ${fmt(most.today)} sets today, close to all one session can use.`;
+    // (the sets a muscle needs today: its weekly goal shared out over the days that train it)
+    let why = !short.length ? `Its ${n === 1 ? 'muscle gets' : 'muscles get'} all the sets they need today.`
+      : `Its ${n === 1 ? 'muscle gets' : 'muscles get'} ${pct(dose)} of the sets they need today. Furthest short: ${short.slice(0, 2).map(of).join(' and ')}.`;
+    if (kind === 'heavy') why += ` ${cap(names([most.m]))} ${MUSCLES[most.m].name.endsWith('s') ? 'get' : 'gets'} ${fmt(most.today)} sets, close to the most one session can use.`;
     if (over.length) why += ' ' + count(over.map(r => r.m), 'muscle ends', 'muscles end', 'above a full session’s load');
     if (rehit.length) why += ' ' + count(rehit.map(r => r.m), 'was', 'were', 'trained before it had recovered');
     return { d, ex, rows, over, rehit, late, peak, most, dose, effect, main, short, sizes, mine, place, kind, word, ready, wasted, secs, lead, why };
@@ -571,7 +628,7 @@
   // to each muscle ----
   // how hard, judged on the muscle loaded most: the name of each step, and what it means
   const STEPS = { light: 'Light', good: 'Productive', heavy: 'Heavy', over: 'Too much' };
-  const readyText = f => (f.ready.worst && f.ready.left >= 0.05 ? `${MUSCLES[f.ready.worst].name} still ${MUSCLES[f.ready.worst].name.endsWith('s') ? 'carry' : 'carries'} ${pct(f.ready.left)} from earlier days.` : 'Every muscle it trains starts fresh.');
+  const readyText = f => (f.ready.worst && f.ready.left >= 0.05 ? `${MUSCLES[f.ready.worst].name} still ${MUSCLES[f.ready.worst].name.endsWith('s') ? 'carry' : 'carries'} ${pct(f.ready.left)} from earlier days.` : 'Every muscle it trains is recovered.');
   // One scale for all three readings: a line cut into zones, with a marker where this session sits.
   // The recommended zone is in the "good" colour, so it needs no words. zones: [from, to, tone];
   // ticks: [at, text]; all places are shares of the width.
@@ -590,7 +647,7 @@
     const rv = Math.round(f.ready.v * 100);
     const ready = part('Ready going in', rv >= Math.round(READY_GOOD * 100) ? 'ok' : 'low', rv, '%',
       scale(f.ready.v, [[0, READY_GOOD, ''], [READY_GOOD, 1, 'good']], [[0, '0'], [READY_GOOD, pct(READY_GOOD)]]),
-      `How recovered the muscles it trains are when it starts. ${readyText(f)}`);
+      readyText(f));
 
     // The effect on a line whose colour rises to the mark from which the session is productive: there
     // is no edge, as the effect grows set by set. Above the line, one short bar per muscle the session
@@ -601,7 +658,7 @@
     const near = r => Math.round(100 * r.today / SESSION_CAP) >= Math.round(PROD_HI * 100), tooMuch = r => r.after > 1 || r.rehit;
     const tone = r => (tooMuch(r) ? 'hot' : near(r) ? 'warm' : '');
     const extra = f.rows.filter(r => tooMuch(r) && !f.main.some(x => x.m === r.m)).map(r => ({ ...r, share: 1, effect: 1, need: null }));   // overloaded through other exercises
-    const said = r => `${MUSCLES[r.m].name}: ${sets(r.today)} today` + (r.need == null ? '' : `, ${fmt(r.need)} needed` + (r.share < 1 - 1e-9 && RETURNS < 1 ? `, ${pct(r.effect)} of the effect` : '')) + (tooMuch(r) ? ', too much' : near(r) ? ', close to a full session' : '');
+    const said = r => `${MUSCLES[r.m].name}: ${sets(r.today)} today` + (r.need == null ? '' : `, ${fmt(r.need)} needed`) + (tooMuch(r) ? ', too much' : near(r) ? ', close to a full session' : '');
     // Where each muscle's bar goes. Bars stack upward from the line, start above the marker where
     // it is, and a stack that is full starts another beside it. A stack of more than `tall` bars
     // is split: its upper half hangs under the line instead, mirrored. gap = room a bar takes
@@ -637,25 +694,27 @@
       if (high > BARS.tall) for (const p of st) if (p.row >= keep) { p.down = (p.over ? BARS.dOver : BARS.d0) + (p.row - keep) * BARS.step; p.y = -p.down; }
     }
     // The words under the line move down where bars hang over them. Places are shares of the width:
-    // the first word sits at the left, the second is centred on the productive mark.
-    const reach = Math.max(0, ...bars.filter(p => p.down && (p.x < 0.14 || Math.abs(p.x - PROD_MARK) < 0.22)).map(p => p.down));
+    // the first word sits at the left end, the second at the right end.
+    const reach = Math.max(0, ...bars.filter(p => p.down && (p.x < 0.14 || p.x > 0.8)).map(p => p.down));
     const lower = reach > 24 ? reach - 12 : 0;   // px between the scale and the words; 0 = as everywhere else
     // --c: how far the line's colour has risen at the bar's place
     const swarm = `<span class="swarm">${bars.map(p => `<button${tone(p.r) ? ` class="${tone(p.r)}"` : ''} data-muscle="${p.r.m}" data-note style="left:${p.left};bottom:${p.y}px;--c:${Math.round(100 * Math.min(1, p.r.effect / PROD_MARK))}%" ` +
       `aria-label="${attr(said(p.r))}"></button>`).join('')}</span>`;   // pointing at a bar shows the muscle's tag, as on the figures
     const has = t => list.some(r => tone(r) === t);
-    const hard = part('How intense it is', { light: 'low', good: 'ok', heavy: 'high', over: 'bad' }[f.kind], STEPS[f.kind], `${pct(f.effect)} effect`,
-      swarm + scale(f.effect, [[0, 1, 'rise', `;--at:${pc(PROD_MARK)}`]], [[0, STEPS.light], [PROD_MARK, `${STEPS.good} from ${pct(PROD_MARK)}`]]).replace('class="sc-ticks"', m => (lower ? `${m} style="margin-top:${lower}px"` : m)) +
+    const hard = part('How intense it is', { light: 'low', good: 'ok', heavy: 'high', over: 'bad' }[f.kind], STEPS[f.kind], '',
+      swarm + scale(f.effect, [[0, 1, 'rise', `;--at:${pc(PROD_MARK)}`]], [[0, STEPS.light], [1, STEPS.good]]).replace('class="sc-ticks"', m => (lower ? `${m} style="margin-top:${lower}px"` : m)) +
       `<p class="key mkey"><span><i class="k-p"></i>One muscle</span><span><i class="k-s"></i>The session</span>` +
       `${has('warm') ? `<span><i class="k-w"></i>${STEPS.heavy}</span>` : ''}${has('hot') ? `<span><i class="k-h"></i>${STEPS.over}</span>` : ''}</p>`,
       f.why);
 
     // on a line of time that runs past the recommended length
-    const total = minutes(f.secs), work = Math.min(total, minutes(f.ex.reduce((a, e) => a + e.sets * SET_S, 0))), long = f.ex.reduce((a, e) => (exSeconds(e) > exSeconds(a) ? e : a));
+    const total = minutes(f.secs), work = Math.min(total, minutes(f.ex.reduce((a, e) => a + e.sets * SET_S, 0))), spans = spansOf(f.ex), long = f.ex[spans.indexOf(Math.max(...spans))];
+    const pairs = blocksOf(f.ex).filter(b => b.length > 1), saved = minutes(savedSeconds(f.ex));
+    const paired = !pairs.length || !saved ? '' : pairs.length === 1 ? ` The superset saves about ${saved} min.` : ` The ${pairs.length} supersets save about ${saved} min.`;
     const axis = Math.ceil(Math.max(MIN_HI * 4 / 3, total * 1.05) / 30) * 30;
     const time = part('Session duration', total < MIN_LO ? 'low' : total > MIN_HI ? 'high' : 'ok', total < 60 ? total : `${Math.floor(total / 60)} h ${total % 60}`, 'min',
       scale(total / axis, [[0, MIN_LO / axis, ''], [MIN_LO / axis, MIN_HI / axis, 'good'], [MIN_HI / axis, 1, '']], [[0, '0'], [MIN_LO / axis, fmt(MIN_LO)], [MIN_HI / axis, fmt(MIN_HI)], [1, `${axis} min`]]),
-      `About ${work} min of sets, at ${SET_S} s each, and ${total - work} min of rest between them.` + (f.ex.length > 1 ? ` ${EXERCISES[long.id].name} takes the longest, ${minutes(exSeconds(long))} min.` : ''));
+      `${work} min of sets and ${total - work} min of rest.` + (f.ex.length > 1 ? ` ${EXERCISES[long.id].name} takes the longest, ${minutes(Math.max(...spans))} min.` : '') + paired);
 
     const top = Math.max(1.25, f.peak.after * 1.05), w = v => (100 * v / top).toFixed(1) + '%';
     const rows = f.rows.map(r => `<li><button class="mt-row" data-muscle="${r.m}" data-note title="Carried in ${pct(r.carry)}, added today ${pct(r.after - r.carry)}"><span class="mt-name">${MUSCLES[r.m].name}</span>` +
@@ -666,13 +725,14 @@
       `<div id="day-rows"${showRows ? '' : ' hidden'}><ul class="mt">${rows}</ul>` +
       `<p class="key mt-key"><span><i class="k-i"></i>Carried in from earlier days</span><span><i class="k-d"></i>Added today</span>${f.over.length ? '<span><i class="k-o"></i>Above a full session</span>' : ''}<span><i class="k-m"></i>A full session</span></p></div></div>`;
 
-    // The body as a whole: its fatigue right after the session, and whether it is ready again before
-    // the next one. The drawing is this session's piece of the week's curve (see drawDayBody).
+    // The body as a whole: what the session adds to its fatigue, and whether it is ready again before
+    // the next one. The level after the session is in the drawing, which is this session's piece of
+    // the week's curve (see drawDayBody). (The figure is the step between the two levels as they are shown.)
     const bo = bodyWeek().after.find(a => a.d === d), hrs = n => `${n} ${plural(n, 'hour', 'hours')}`, lvl = pct(READY_LEVEL);
-    const body = part('Body fatigue', bo.ready == null ? 'low' : 'ok', Math.round(bo.v * 100), '% after the session', '<div id="day-body"></div>',
-      `All muscles averaged, larger ones counting more. It goes into the session at ${pct(bo.from)}. ` + (bo.ready == null ? `It is still at ${pct(bo.into)} when the next session starts, ${hrs(bo.next)} later; under ${lvl} counts as ready.`
-        : bo.ready === 0 ? `It stays under ${lvl}, so the body is ready for a session again at once.`
-        : `It is back under ${lvl}, ready for a session, after about ${hrs(bo.ready)}: ${DAY_NAMES[when(bo.at).d]} at ${when(bo.at).text}. The next session is ${hrs(bo.next)} away.`),
+    const body = part('Body fatigue', bo.ready == null ? 'low' : 'ok', `+${Math.round(bo.v * 100) - Math.round(bo.from * 100)}`, '% from the session', '<div id="day-body"></div>',
+      `From ${pct(bo.from)} to ${pct(bo.v)}. ` + (bo.ready == null ? `Still at ${pct(bo.into)} when the next session starts, ${hrs(bo.next)} later. Ready is under ${lvl}.`
+        : bo.ready === 0 ? `Low enough to train again at once.`
+        : `Ready again after about ${hrs(bo.ready)}, ${DAY_NAMES[when(bo.at).d]} at ${when(bo.at).text}. The next session is in ${hrs(bo.next)}.`),
       bo.ready == null ? 'Not ready in time' : 'Ready in time');
 
     return secHead('The session', f.lead) + `<div class="day-parts">${ready}${hard}${time}${body}</div>` + fold;
@@ -693,7 +753,8 @@
   // every program; the starred muscles head the chart, in rank order, with the rest ranked under them.
   let stars = new Set();
   try { stars = new Set([].concat(JSON.parse(localStorage.getItem('wo-stars') || '[]')).filter(m => MUSCLES[m])); } catch {}
-  const STAR = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+  // a star with rounded points: filled for a muscle that is a target for growth
+  const STAR = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M11.17 4.88Q12.00 3.20 12.83 4.88L14.32 7.90Q14.76 8.80 15.75 8.94L19.09 9.43Q20.94 9.70 19.60 11.00L17.19 13.36Q16.47 14.05 16.64 15.04L17.21 18.36Q17.53 20.20 15.87 19.33L12.88 17.76Q12.00 17.30 11.12 17.76L8.13 19.33Q6.47 20.20 6.79 18.36L7.36 15.04Q7.53 14.05 6.81 13.36L4.40 11.00Q3.06 9.70 4.91 9.43L8.25 8.94Q9.24 8.80 9.68 7.90Z"/></svg>';
   const starTip = m => (stars.has(m) ? `<b>${MUSCLES[m].name}</b><span>A target for growth. Click to take the star away.</span>` : `<b>${MUSCLES[m].name}</b><span>Star it as a target for growth.</span>`);
   function toggleStar(m) {
     if (!stars.delete(m)) stars.add(m);
@@ -702,8 +763,54 @@
     $('volume').querySelector(`[data-star="${m}"]`)?.focus();
   }
 
+  // The week's work: how many sets a week the muscles the person trains the most get.
+  // Counted are the MODEL.workMuscles muscles with the most sets in the week. Their weekly sets are
+  // averaged, every muscle counting the same, and the average is read on the steps that hold for one
+  // muscle.
+  // Five steps, the same for the week and for one muscle: under a share of the goal the work only
+  // keeps what is there, up to the goal it is light, from the goal it is recommended, from a point on
+  // the way to the upper limit it is high, and past the limit it is too much.
+  const LOAD_STEPS = [
+    { kind: 'keep', says: 'Maintenance', dot: 'low', tone: '', why: 'Keeps the muscle you have. Too little to build much.' },
+    { kind: 'light', says: 'Light', dot: 'low', tone: 'pale', why: 'Muscles grow, but slower than they could.' },
+    { kind: 'ok', says: 'Recommended', dot: 'good', tone: 'good', why: 'The best return: each added set still adds clear growth.' },
+    { kind: 'high', says: 'High', dot: 'good', tone: 'warm', why: 'A little more growth for a lot more work. Recovery has to keep up.' },
+    { kind: 'over', says: 'Too much', dot: 'over', tone: 'hot', why: 'More than the body can use. Recovery falls behind.' },
+  ];
+  // the marks between the steps, in weekly sets for one muscle
+  const STEP_MARKS = [WEEK_MIN * (PROFILE.weekKeep ?? MODEL.weekKeep), WEEK_MIN, WEEK_MIN + (WEEK_MAX - WEEK_MIN) * MODEL.weekHigh, WEEK_MAX];
+  // the step a number of weekly sets is on, judged on the figure as it is shown; the upper limit itself still counts as high
+  const stepAt = v => { const r = n => Math.round(n * 10); return r(v) > r(STEP_MARKS[3]) ? 4 : Math.min(3, STEP_MARKS.filter(m => r(v) >= r(m)).length); };
+  const stepOf = eff => (eff ? LOAD_STEPS[stepAt(eff)] : { kind: 'none', says: 'Not trained', dot: 'none' });
+  function weekLoad() {
+    const counted = [...KEYS].sort((a, b) => A.week[b].eff - A.week[a].eff).slice(0, MODEL.workMuscles);
+    const avg = counted.reduce((a, m) => a + A.week[m].eff, 0) / counted.length;
+    return { counted, avg, at: avg ? stepAt(avg) : -1, step: avg ? LOAD_STEPS[stepAt(avg)] : null };
+  }
+  // One reading above the chart of weekly sets. The bar carries words only; its parts and the week's
+  // mark can be pointed at (or tapped) for a tag.
+  function loadBlock() {
+    const L = weekLoad(), top = WEEK_MAX * WEEK_SCALE, x = v => v / top, edges = [0, ...STEP_MARKS.map(x), 1];
+    return `<div class="wload"><h3>Weekly work<span class="status"><i class="dot ${L.step ? L.step.dot : 'none'}"></i>${L.step ? L.step.says : 'Nothing trained'}</span></h3>` +
+      `<span class="sc wl-sc">${LOAD_STEPS.map((s, i) => `<i class="${s.tone}" data-load="${i}" style="left:${pc(edges[i])};width:${pc(edges[i + 1] - edges[i])}"></i>`).join('')}` +
+      (L.avg ? `<b data-load="now" style="left:${pc(x(L.avg))}"></b>` : '') + `</span>` +
+      // (a part too narrow for its word says it only when the week is on it)
+      `<span class="sc-ticks wl-words" aria-hidden="true">${LOAD_STEPS.map((s, i) => (i !== L.at && edges[i + 1] - edges[i] < 0.18 ? '' : `<span${i === L.at ? ' class="cur"' : ''} style="left:${pc(edges[i])}">${s.says}</span>`)).join('')}</span></div>`;
+  }
+  // A tag of the bar. A step: what a week on it does. The week's mark: what is counted, the step the
+  // week is on, and how far the next one is.
+  function loadTip(key) {
+    const L = weekLoad(), n = L.counted.length;
+    if (!L.avg) return `<b>Weekly work</b><span>Nothing is trained in this program.</span>`;
+    if (key !== 'now') return `<b>${LOAD_STEPS[key].says}</b><span>${LOAD_STEPS[key].why}</span>`;
+    const next = L.at === 4 ? `over the ${fmt(STEP_MARKS[3])} sets that are the most the body can use` : `${L.at === 3 ? 'Too much' : LOAD_STEPS[L.at + 1].says} starts at ${fmt(STEP_MARKS[L.at])} sets`;
+    return `<b>This week: ${fmt(L.avg)} sets a muscle</b>` +
+      `<span>The average of your ${n} most trained muscles.</span><span>${L.step.says}: ${next}.</span>`;
+  }
+
   function renderVolume() {
-    const order = [...KEYS].sort((a, b) => stars.has(b) - stars.has(a) || A.week[b].eff - A.week[a].eff);
+    // the starred muscles lead, as a group of their own; then the most sets
+    const order = [...KEYS].sort((a, b) => stars.has(b) - stars.has(a) || A.week[b].eff - A.week[a].eff || MUSCLES[b].size - MUSCLES[a].size);
     const lastStar = stars.size < KEYS.length ? order.filter(m => stars.has(m)).pop() : null;
     // the axis runs past the target and past the largest value, in steps that leave about five ticks
     const top = Math.max(WEEK_MAX * WEEK_SCALE, ...KEYS.map(m => A.week[m].eff)), step = [1, 2, 5, 10, 20, 50].find(s => top / s <= 6) || 100;
@@ -716,7 +823,7 @@
     if (none.length) take += ' ' + count(none, 'gets', 'get', 'nothing');
 
     const rows = order.map(m => {
-      const v = A.week[m], [cls] = weekStatus(v.eff);
+      const v = A.week[m];
       let bar = '';
       const add = (a, b, kind) => {
         if (b <= a) return;
@@ -724,41 +831,63 @@
         else bar += `<i class="${a >= WEEK_MAX ? 'ov' : kind}" style="width:${x(b - a)}"></i>`;
       };
       add(0, v.direct, 'd'); add(v.direct, v.eff, 'i');
-      const note = cls === 'over' ? `${fmt(v.eff - WEEK_MAX)} over` : cls === 'low' ? `${fmt(WEEK_MIN - v.eff)} short` : cls === 'none' ? 'not trained' : '';
       const on = stars.has(m);
       return `<div class="v-row${m === state.muscle ? ' sel' : ''}${on ? ' starred' : ''}${m === lastStar ? ' v-last' : ''}" data-muscle="${m}"><span class="v-who">` +
         `<button class="v-star" data-star="${m}" aria-pressed="${on}" aria-label="${MUSCLES[m].name}: target for growth">${STAR}</button>` +
         `<button class="v-name">${MUSCLES[m].name}</button></span>` +
         `<div class="v-bar">${bar}</div><span class="v-val fig">${fmt(v.eff)}</span>` +
-        `<span class="v-note">${note ? `<i class="dot ${cls}"></i>${note}` : ''}</span></div>`;
+        `</div>`;
     }).join('');
 
-    $('volume').innerHTML = secHead('Weekly volume', take) +
-      `<p class="key"><span><i class="k-h"></i>Direct sets</span><span><i class="k-b"></i>Indirect sets</span>` +
-      `<span><i class="k-o"></i>Beyond ${WEEK_MAX} sets</span><span><i class="k-z"></i>Goal ${WEEK_MIN}–${WEEK_MAX}</span>` +
+    $('volume').innerHTML = secHead('Weekly volume', take) + loadBlock() +
+      `<h3 class="v-head">Sets per muscle</h3><p class="key"><span><i class="k-h"></i>Direct sets</span><span><i class="k-b"></i>Indirect sets</span>` +
+      `<span><i class="k-o"></i>Beyond ${WEEK_MAX} sets</span><span><i class="k-z"></i>Recommended ${fmt(STEP_MARKS[1])}–${fmt(STEP_MARKS[2])}</span><span><i class="k-z k-z2"></i>High ${fmt(STEP_MARKS[2])}–${fmt(STEP_MARKS[3])}</span>` +
       `<span class="k-star">${STAR}Target for growth</span></p>` +
       `<div class="vchart"><div class="v-row v-axis"><span></span><div class="v-ticks">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div>` +
-      `<span class="v-unit">sets</span><span></span></div>` +
-      `<div class="v-rows"><div class="v-grid"><b style="left:${x(WEEK_MIN)};width:${x(WEEK_MAX - WEEK_MIN)}"></b>${ticks.map(t => `<i style="left:${x(t)}"></i>`).join('')}</div>${rows}</div></div>`;
+      `<span class="v-unit">sets</span></div>` +
+      `<div class="v-rows"><div class="v-grid"><b style="left:${x(STEP_MARKS[1])};width:${x(STEP_MARKS[2] - STEP_MARKS[1])}"></b><b class="hi" style="left:${x(STEP_MARKS[2])};width:${x(STEP_MARKS[3] - STEP_MARKS[2])}"></b>` +
+      `<u style="left:${x(STEP_MARKS[0])}"></u>${ticks.map(t => `<i style="left:${x(t)}"></i>`).join('')}</div>${rows}</div></div>`;
   }
 
   function volTip(m) {
-    const w = A.week[m];
-    return `<b>${MUSCLES[m].name}</b><span>${sets(w.eff)} per week, ${weekStatus(w.eff)[1].toLowerCase()}</span>` +
+    const w = A.week[m], at = w.eff ? stepAt(w.eff) : -1, more = at >= 0 && at < 4 ? STEP_MARKS[at] - w.eff : 0;
+    return `<b>${MUSCLES[m].name}</b><span>${sets(w.eff)} per week: ${stepOf(w.eff).says.toLowerCase()}</span>` +
+      (more > 0 ? `<span>${fmt(Math.ceil(more * 10) / 10)} more ${at === 3 ? 'would be too much' : `reach ${LOAD_STEPS[at + 1].says.toLowerCase()}`}</span>` : '') +
       `<span>${fmt(w.direct)} direct + ${fmt(w.indirect)} indirect</span><span>${w.days.length ? 'Trained ' + w.days.map(d => DAYS[d]).join(', ') : 'Never trained'}</span>`;
   }
 
-  // a vertical line and a dot that follow the pointer along a week-long curve
-  function follow(svg, ml, PW, X, Y, s, text) {
+  // A curve is followed by a line and a dot (`place` puts them and returns the tag for that spot). With a
+  // pointer they are there while it is over the curve. A finger puts them where it touches and slides
+  // them sideways; they stay when it is lifted, until the page is touched somewhere else or moved.
+  let letGo = null;   // takes away the marks a finger left on a curve
+  function trace(svg, place) {
     const xh = svg.querySelector('.c-xh'), dot = svg.querySelector('.c-dot');
-    svg.addEventListener('mousemove', e => {
-      const t = Math.round(Math.max(0, Math.min(WEEK_H, ((e.clientX - svg.getBoundingClientRect().left - ml) / PW) * WEEK_H)));
-      xh.setAttribute('x1', X(t)); xh.setAttribute('x2', X(t)); dot.setAttribute('cx', X(t)); dot.setAttribute('cy', Y(s[t]));
+    const hide = () => { xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); if (letGo === hide) letGo = null; };
+    const at = e => {
+      if (e.pointerType === 'touch') { if (letGo && letGo !== hide) letGo(); letGo = hide; }
+      const html = place(e.clientX - svg.getBoundingClientRect().left);
       xh.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
-      showTip(`<b>${DAY_NAMES[Math.min(6, Math.floor(t / 24))]}, ${two(t % 24)}:00</b>${text(t)}`, e);
-    });
-    svg.addEventListener('mouseleave', () => { xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); });
+      showTip(html, e);
+    };
+    svg.addEventListener('pointerdown', at);
+    svg.addEventListener('pointermove', at);
+    svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); });
   }
+  addEventListener('pointerdown', e => { if (letGo && !e.target.closest?.('.chart')) letGo(); }, true);
+  addEventListener('scroll', () => letGo?.(), { passive: true });
+
+  // a vertical line and a dot that follow the pointer along a week-long curve
+  // mark(x), where it is given, says what is marked on the curve at that place, if anything: the
+  // line and the dot go to its hour { t } and the tag is its own { html }
+  function follow(svg, ml, PW, X, Y, s, text, mark) {
+    const xh = svg.querySelector('.c-xh'), dot = svg.querySelector('.c-dot');
+    trace(svg, x => {
+      const on = mark?.(x), t = on ? on.t : Math.round(Math.max(0, Math.min(WEEK_H, ((x - ml) / PW) * WEEK_H)));
+      xh.setAttribute('x1', X(t)); xh.setAttribute('x2', X(t)); dot.setAttribute('cx', X(t)); dot.setAttribute('cy', Y(s[t]));
+      return on ? on.html : `<b>${DAY_NAMES[Math.min(6, Math.floor(t / 24))]}, ${two(t % 24)}:00</b>${text(t)}`;
+    });
+  }
+  const NEAR = 16;   // px to either side of a session's mark that still point at it
   const tile = (big, unit, sub) => `<div class="tile"><p class="t-big">${big}<span>${unit}</span></p><p class="t-sub">${sub}</p></div>`;
 
   // ---- whole-body recovery ----
@@ -913,6 +1042,11 @@
     follow(el.firstChild, ml, PW, X, Y, b, t => {
       const m = KEYS.reduce((a, k) => (A.at(k, t) > A.at(a, t) ? k : a));
       return `<span>Body fatigue ${pct(b[t])}</span><span>Most tired: ${MUSCLES[m].name.toLowerCase()}, ${pct(A.at(m, t) / SESSION_CAP)}</span>`;
+    }, x => {
+      // a session's mark: pointing at it, or at the figures over it, says which session it is
+      const a = after.find(a => Math.abs(X(a.d * 24 + WORKOUT_HOUR) - x) <= NEAR), n = a && P.days[a.d].exercises.length;
+      return a && { t: a.d * 24 + WORKOUT_HOUR, html: `<b>${esc(dayName(a.d))}</b><span>${DAY_NAMES[a.d]}</span>` +
+        `<span>${sets(daySets(a.d))} in ${n} ${plural(n, 'exercise', 'exercises')}, about ${length(daySeconds(a.d))}</span><span>Body fatigue ${pct(a.from)} going in, ${pct(a.v)} after</span>` };
     });
   }
 
@@ -968,15 +1102,13 @@
       `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>`;
     // a line and a dot that follow the pointer along the curve
     const svg = el.firstChild, xh = svg.querySelector('.c-xh'), dot = svg.querySelector('.c-dot');
-    svg.addEventListener('mousemove', e => {
-      const h = Math.round(Math.max(-pre, Math.min(bo.next, (e.clientX - svg.getBoundingClientRect().left - X(0)) / (X(bo.next) - X(0)) * bo.next)));
+    trace(svg, x => {
+      const h = Math.round(Math.max(-pre, Math.min(bo.next, (x - X(0)) / (X(bo.next) - X(0)) * bo.next)));
       const v = at(h), t = when(t0 + h);
       xh.setAttribute('x1', X(h)); xh.setAttribute('x2', X(h)); dot.setAttribute('cx', X(h)); dot.setAttribute('cy', Y(v));
-      xh.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
-      showTip(`<b>${DAY_NAMES[t.d]}, ${t.text.padStart(5, '0')}</b><span>Body fatigue ${pct(v)}</span>` +
-        `<span>${h < 0 ? `${hrs(-h)} before the session` : h === 0 ? 'Right after the session' : h === bo.next ? 'Going into the next session' : `${hrs(h)} after the session`}</span>`, e);
+      return `<b>${DAY_NAMES[t.d]}, ${t.text.padStart(5, '0')}</b><span>Body fatigue ${pct(v)}</span>` +
+        `<span>${h < 0 ? `${hrs(-h)} before the session` : h === 0 ? 'Right after the session' : h === bo.next ? 'Going into the next session' : `${hrs(h)} after the session`}</span>`;
     });
-    svg.addEventListener('mouseleave', () => { xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); });
     function hrs(k) { return `${k} ${plural(k, 'hour', 'hours')}`; }
   }
 
@@ -1073,7 +1205,7 @@
       `- **Wasted sets:** the part of a day’s sets for a muscle that lands above 100% fatigue.`,
       `- **Readiness:** how recovered the muscles a session trains are when it starts, weighted by the work each gets.`,
       `- **Body fatigue:** every muscle’s fatigue averaged, larger muscles counting more. The body counts as ready for a session when it is under ${pct(READY_LEVEL)}.`,
-      `- **Session length:** ${SET_S} seconds per set plus the rest after it. The last rest and any warm-up are not counted.`,
+      `- **Session length:** ${SET_S} seconds per set plus the rest after it. The last rest and any warm-up are not counted. Two exercises marked as a superset are done in turn, each in the other’s rests: a round of one set each lasts as long as the one that needs longer for a set and its rest, plus ${SWITCH_S} seconds for changing between the two.`,
       `- **A session’s dose, effect and rating:** for every muscle a session trains as a primary mover, the sets it gets that day are set against the sets it needs from that session to reach its weekly goal (the goal divided by the number of sessions that train it, at most a full session). The dose is the average of that share, larger muscles counting more. The effect counts each extra set a little less: a muscle’s share is raised to the power ${fmt(RETURNS)} before averaging${RETURNS === 0.5 ? ' (a square root, so a quarter of the sets gives half the effect)' : ''}; the shape of that curve is an assumption. An effect under ${pct(PROD_MARK)} is light, from ${pct(PROD_MARK)} productive, which is what ${pct(PROD_LO)} of the sets gives. A session is heavy when one muscle gets ${pct(PROD_HI)} of a full session or more in the day, and too much when a muscle ends above a full session or was trained too soon.`,
       `- **Recommended for a session:** readiness of ${pct(READY_GOOD)} or more, a productive rating, and a length of ${fmt(MIN_LO)} to ${fmt(MIN_HI)} minutes (the length is a rule of thumb).`,
       `- **Not recorded:** weights, and how close to failure the sets are taken. Every figure is an estimate from a model, not a measurement.`);
@@ -1086,7 +1218,9 @@
       const day = P.days[d], r = ready.find(x => x.d === d);
       return [DAY_NAMES[d], dayName(d), day ? day.exercises.length : '–', day ? fmt(daySets(d)) : '–', day ? length(daySeconds(d)) : '–', r ? pct(r.v) : '–', pct(b[d * 24 + WORKOUT_HOUR] ?? A.body(d * 24 + WORKOUT_HOUR))];
     })));
+    const wl = weekLoad();
     add(`- Sets in the week: ${fmt(weekSets())}`,
+      ...(wl.avg ? [`- Weekly work: ${wl.step.says.toLowerCase()}. Counted are the ${wl.counted.length} most trained muscles (${wl.counted.map(m => name(m).toLowerCase()).join(', ')}): they get ${fmt(wl.avg)} sets a week each on average. For the ${PROFILE.name} profile the steps for one muscle are: maintenance under ${fmt(STEP_MARKS[0])} sets a week, light to ${fmt(STEP_MARKS[1])}, recommended to ${fmt(STEP_MARKS[2])}, high to ${fmt(STEP_MARKS[3])}, too much above`] : []),
       `- Rest days: ${rest}` + (rest ? ` (${on.map((x, d) => (x ? '' : DAY_NAMES[d])).filter(Boolean).join(', ')})` : ''),
       `- Most training days in a row: ${run.n}`,
       gap ? `- Shortest gap between two sessions that load the same muscle: ${gap.days * 24} hours (${name(gap.m).toLowerCase()}, ${DAY_NAMES[gap.from]} to ${DAY_NAMES[gap.to]}; it needs about ${MUSCLES[gap.m].recovery} hours)` : '- No muscle is loaded in two sessions of the week',
@@ -1108,7 +1242,7 @@
         `Body fatigue is ${pct(bo.v)} right after it and ` + (bo.ready == null ? `still ${pct(bo.into)} when the next session starts, ${bo.next} hours later.` : bo.ready === 0 ? 'the body is ready again at once.' : `back under ${pct(READY_LEVEL)} after about ${bo.ready} hours; the next session is ${bo.next} hours away.`));
       add('Exercises, in order:');
       add(table(['#', 'Exercise', 'Sets × reps', 'Rest between sets', 'Primary muscles', 'Secondary muscles'], day.exercises.map((e, i) =>
-        [i + 1, EXERCISES[e.id].name, e.reps ? `${e.setsText} × ${e.reps}` : `${e.setsText} sets`, clock(restOf(e)), movers(EXERCISES[e.id], w => w >= 1), movers(EXERCISES[e.id], w => w < 1)])));
+        [i + 1, EXERCISES[e.id].name + (e.superset ? ` (superset with ${EXERCISES[day.exercises[i - 1].id].name})` : day.exercises[i + 1]?.superset ? ` (superset with ${EXERCISES[day.exercises[i + 1].id].name})` : ''), e.reps ? `${e.setsText} × ${e.reps}` : `${e.setsText} sets`, clock(restOf(e)), movers(EXERCISES[e.id], w => w >= 1), movers(EXERCISES[e.id], w => w < 1)])));
       add('What it does to each muscle:');
       add(table(['Muscle', 'Sets today (direct + indirect)', 'Fatigue going in', 'Fatigue after', 'Trained again', 'Fatigue going into that session'], f.rows.map(r =>
         [name(r.m), both(A.day[d][r.m]), pct(r.carry), pct(r.after), `${r.next.days === 7 ? 'next ' : ''}${DAY_NAMES[r.next.d]}, in ${r.next.days} ${plural(r.next.days, 'day', 'days')}`, pct(r.next.left)])));
@@ -1172,8 +1306,13 @@
     tip.innerHTML = html; tip.hidden = false;
     const r = tip.getBoundingClientRect();
     let x = e.clientX + 16, y = e.clientY + 16;
-    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 16;
-    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 16;
+    if (e.pointerType === 'touch') {   // a finger covers what is under it: the tag sits above it, centred
+      x = Math.min(innerWidth - r.width - 8, e.clientX - r.width / 2); y = e.clientY - r.height - 30;
+      if (y < 8) y = e.clientY + 30;
+    } else {
+      if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 16;
+      if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 16;
+    }
     tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
   }
   const hideTip = () => { tip.hidden = true; };
@@ -1266,6 +1405,8 @@
     return id;
   };
   const dayOf = d => (P.days[d] ||= { name: `${DAY_NAMES[d]} session`, exercises: [] });
+  // the exercise at i leaves its superset, if it is in one: the other of the two is on its own again
+  const unpair = (ex, i) => { if (ex[i].superset) join(ex[i], false); else if (ex[i + 1]?.superset) join(ex[i + 1], false); };
   function addProgram(p) {
     PROGRAMS.push(p); applyEdits(); saveList(); fillSelect(); choose(p.id);
     const name = $('ebar').querySelector('[data-pname]');
@@ -1402,22 +1543,31 @@
         return commit();
       }
       if ((el = t.closest('[data-del]')) && P.days[d]) {
+        unpair(P.days[d].exercises, +el.dataset.del);
         P.days[d].exercises.splice(+el.dataset.del, 1);
         if (!P.days[d].exercises.length) P.days[d] = null;   // a day with nothing in it is a rest day
         return commit();
       }
       if ((el = t.closest('[data-shift]')) && state.pinEx) {   // the held exercise, one place up or down
-        const ex = P.days[d].exercises, i = state.pinEx.i, to = i + +el.dataset.shift;
-        if (to < 0 || to >= ex.length) return;
-        [ex[i], ex[to]] = [ex[to], ex[i]]; state.pinEx = { d, i: to }; commit(true);
+        // (a superset moves as one, and past one as a whole)
+        const ex = P.days[d].exercises, e = ex[state.pinEx.i], bl = blocksOf(ex), k = bl.findIndex(b => b.includes(e)), to = k + +el.dataset.shift;
+        if (to < 0 || to >= bl.length) return;
+        [bl[k], bl[to]] = [bl[to], bl[k]]; P.days[d].exercises = bl.flat(); state.pinEx = { d, i: P.days[d].exercises.indexOf(e) }; commit(true);
         const again = $('side').querySelector(`[data-shift="${el.dataset.shift}"]`);
         return void (again?.disabled ? $('side').querySelector('[data-shift]:not([disabled])') : again)?.focus();
       }
       if ((el = t.closest('[data-to]')) && state.pinEx) {   // the held exercise, to another day
+        unpair(P.days[d].exercises, state.pinEx.i);
         const [moved] = P.days[d].exercises.splice(state.pinEx.i, 1);
         if (!P.days[d].exercises.length) P.days[d] = null;
         dayOf(+el.dataset.to).exercises.push(moved);
         return commit();
+      }
+      if ((el = t.closest('[data-join]')) && state.pinEx) {   // the held exercise, as a superset with the one above or below it, or on its own again
+        const ex = P.days[d].exercises, i = state.pinEx.i, how = el.dataset.join;
+        if (how === 'off') unpair(ex, i); else join(ex[how === 'up' ? i : i + 1], true);
+        commit(true);
+        return void $('side').querySelector('[data-join]')?.focus();
       }
     }
     if ((el = t.closest('[data-when]'))) {
@@ -1449,6 +1599,11 @@
       try { localStorage.setItem('wo-rest', JSON.stringify(rests)); } catch {}
       renderSummary(); renderSide(); renderNotes();
       return $('side').querySelector(`[data-rest="${step}"]`)?.focus();
+    }
+    if ((el = t.closest('[data-load]'))) {   // a part of the week's load bar: a tap shows its tag, which stays until the page is touched somewhere else
+      showTip(loadTip(el.dataset.load), e);
+      if (TOUCH) letGo = () => { hideTip(); letGo = null; };
+      return;
     }
     if ((el = t.closest('[data-star]'))) return toggleStar(el.dataset.star);   // before the row it sits in, which opens the muscle
     if (t.closest('[data-close]')) return select(null);
@@ -1518,20 +1673,24 @@
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
       document.body.classList.remove('dragging');
       const ex = P.days[state.tab].exercises;
-      if (ev.type === 'pointerup' && to !== from) { ex.splice(to, 0, ...ex.splice(from, 1)); return commit(); }
+      if (ev.type === 'pointerup' && to !== from) { const bl = blocksOf(ex); bl.splice(to, 0, ...bl.splice(from, 1)); P.days[state.tab].exercises = bl.flat(); return commit(); }   // a row of the list is a block: a superset moves as one
       li.classList.remove('drag'); li.style.transform = '';
       others.forEach(x => x.classList.remove('drop-above', 'drop-below'));
     };
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   });
 
-  page.addEventListener('mousemove', e => {
+  // What is pointed at is shown on the figures and in a tag. A finger does not point: its touch is
+  // a click, which selects a muscle or holds an exercise. (While a row is dragged, nothing is pointed at.)
+  page.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || document.body.classList.contains('dragging')) return;
     const t = e.target, onBody = t.classList.contains('bm');
     const m = onBody ? t.dataset.m : t.closest('[data-muscle]')?.dataset.muscle || null;
     setHoverMuscle(m);
     if (onBody || t.closest('.swarm [data-muscle]')) showTip(muscleTip(m), e);   // a muscle on the figures, or its bar in the day's readings
     else if (t.closest('[data-star]')) showTip(starTip(m), e);
     else if (t.closest('.v-row[data-muscle]')) showTip(volTip(m), e);
+    else if (t.closest('[data-load]')) showTip(loadTip(t.closest('[data-load]').dataset.load), e);
     else if (!t.closest('.chart')) hideTip();
     const row = t.closest('[data-d][data-i]');
     setHoverEx(row ? { d: +row.dataset.d, i: +row.dataset.i } : null);
@@ -1539,12 +1698,12 @@
     const peek = t.closest('[data-pick]')?.dataset.pick || null;
     if (peek !== state.peek) { state.peek = peek; renderLegend(); paintBody(); }
   });
-  page.addEventListener('mouseleave', () => { setHoverMuscle(null); setHoverEx(null); hideTip(); if (state.peek) { state.peek = null; renderLegend(); paintBody(); } });
+  page.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; setHoverMuscle(null); setHoverEx(null); hideTip(); if (state.peek) { state.peek = null; renderLegend(); paintBody(); } });
 
   let resizeTimer;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); }, 120); });
+  addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); }, 120); });
 
-  VIEWS.forEach(view => buildBody($('body-' + view), view));
+  VIEWS.forEach(view => { buildBody($('body-' + view), view); buildBody($('mini-' + view), view, true); });
 
   // who the numbers are for
   $('who').textContent = `${PROFILE.name} profile: ${PERSON.sex ? `${PERSON.sex}, ` : ''}${AGE}`;

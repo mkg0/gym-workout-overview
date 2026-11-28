@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f3f7">
 <title>Workout Overview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap">
@@ -71,6 +72,11 @@
 </div>
 
 <div class="tip" id="tip" hidden></div>
+
+<!-- on a phone: the figures in small, while an exercise is held and the large ones are out of view -->
+<button class="dock" id="dock" aria-label="Go to the figures" hidden>
+  <svg id="mini-front" class="body" aria-hidden="true"></svg><svg id="mini-back" class="body" aria-hidden="true"></svg>
+</button>
 
 <script>
   // user.js is a person's own data and may not be there: the page then runs on what data.js starts with

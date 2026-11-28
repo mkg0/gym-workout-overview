@@ -67,6 +67,9 @@ the charts follow every change at once.
   figures before it is added. Adding one to a rest day makes it a session.
 - **Take an exercise out**, **change the order** by dragging or one place at a
   time, and **move an exercise to another day**.
+- **Make a superset** of an exercise and the one above or below it, or end
+  one. A superset is two exercises; it moves as one when the order changes,
+  and ends when one of the two is taken out or moved to another day.
 - **Name a session**, **copy a session** from another day onto a rest day, or
   **make a day a rest day**.
 - **Programs:** rename the program, start a new empty one, duplicate it or
@@ -121,6 +124,13 @@ the charts follow every change at once.
   weekly sets, the session's length and the export.
 - **Session length:** each session shows about how long it takes, worked out
   from its sets and rest times.
+- **Exercise length:** each exercise shows how long it takes, from its first
+  set to the end of its last rest.
+- **Supersets:** two exercises done in turn, each in the other's rests, are
+  shown joined and marked as a superset. They share a number in the list. The
+  first shows the time it takes on its own; the second shows, with a plus, what
+  it adds to that. A superset is set in the program or made on the page while
+  it is being changed.
 - **Point at a muscle** and the exercises that do not hit it fade, while its
   name is marked in the ones that do.
 - In the Week view there is a week plan with one line per day, showing the size
@@ -146,19 +156,19 @@ recommended for a good session and says whether the session is in it, below
 it or above it:
 - **Ready going in:** how recovered the muscles it trains are when it starts,
   and which of them still carries the most from earlier days.
-- **How intense it is:** light, productive, heavy or too much, with the
-  session's effect: how much of the effect of the sets they need from it the
-  muscles it trains directly get, where each extra set counts a little less.
-  On the same line, one mark per muscle shows the effect each gets, with the
-  session's figure as their average, and marks the muscles that are close to
-  or over a full session. Pointing at a mark shows that muscle's numbers, as
-  pointing at it on the figures does; choosing it opens that muscle. The reading gives the
-  share of the needed sets as well, and names the muscles that fall furthest
-  short and those that end above a full session or were trained before they
-  had recovered.
+- **How intense it is:** light, productive, heavy or too much, on a line that
+  runs from light to productive. On the same line, one mark per muscle the
+  session trains directly shows how far that muscle gets, with the session's
+  mark as their average, and marks the muscles that are close to or over a
+  full session. Pointing at a mark shows that muscle's numbers, as pointing at
+  it on the figures does; choosing it opens that muscle. The reading says what
+  share of the sets they need that day the muscles get, and names the ones
+  that fall furthest short and those that end above a full session or were
+  trained before they had recovered.
 - **Session duration:** its length, split into time spent on sets and time
-  spent resting, and the exercise that takes the longest.
-- **Body fatigue:** whole-body fatigue right after the session, and its
+  spent resting, the exercise that takes the longest, and what the session's
+  supersets save.
+- **Body fatigue:** how much the session adds to whole-body fatigue, and its
   course from going into the session to the next one: the level it starts at,
   the moment the body is ready for a session again, and whether that is before
   the next one. Pointing along the curve gives the level at that hour.
@@ -172,28 +182,34 @@ Under them, folded away until it is opened:
 For a rest day: which muscles are still recovering, and how ready the next
 session's muscles will be.
 
-### The week at a glance
-- Muscles grouped as more than useful, not trained, below goal and goal
-  reached.
-- Click a name to open that muscle.
-
 ### Weekly volume
+- **Weekly work:** how much work the week holds, on one scale of five steps:
+  maintenance, light, recommended, high and too much. It is read from the
+  weekly sets of the ten muscles the person trains the most, and the steps
+  follow the person's profile. The scale carries no figure. Pointing at a step
+  says what a week on it does. Pointing at the week's mark says the sets the
+  counted muscles get on average, which step the week is on and where the
+  next one starts.
 - Every muscle ranked by effective sets per week, split into direct sets
   (primary mover) and indirect sets (strong secondary, counted at 0.75, and
   secondary, counted at half).
 - The range from the weekly goal to the upper limit is marked, and sets beyond
   the limit are shown separately.
-- Muscles outside that range say by how much: sets over, sets short, or not
-  trained.
+- The recommended and the high range are marked behind the bars. Pointing at
+  a muscle says which of the five steps its week is on and how many sets the
+  next one is away.
 - A muscle can be starred as a target for growth. Starred muscles are listed
-  first, above the rest of the ranking. The stars are kept in the browser and
+  first, as a group of their own above the rest of the ranking, and are told
+  apart from the others. The stars are kept in the browser and
   hold in every program.
 
 ### Whole-body recovery
 - A sentence on when the body is most and least tired, and which session it is
   least ready for.
 - **Body fatigue through the week:** one curve for the whole body, hour by
-  hour, with every session and every rest day marked. The curve tells apart
+  hour, with every session and every rest day marked. Pointing at a session's
+  mark gives its name, its sets and exercises, how long it takes, and body
+  fatigue going in and after. The curve tells apart
   the hours the body is still recovering from a session and the hours it is
   ready for one, and marks a stretch that the next session cuts short.
 - **Ready again:** the chart marks the level under which the body counts as
@@ -228,6 +244,18 @@ session's muscles will be.
     session the rating, overloaded muscles, muscles trained too soon and
     wasted sets.
 
+### On a phone
+- The page fits a narrow screen: everything is in one column, and the week is
+  one line of days by their short names, a day with a session marked.
+- A touch does what a click does: it selects a muscle, or holds an exercise.
+  Nothing has to be pointed at.
+- **Small figures:** the exercises are under the figures. While an exercise is
+  held and the figures are out of view, they are shown in small beside the
+  list, with the muscles it works; a touch on them goes back to the large ones.
+- **Curves:** a finger on a curve shows the value there and can be slid along
+  it; the value stays until the page is touched somewhere else or moved.
+- What Export did is said at the foot of the screen.
+
 ### Other
 - The chosen program is kept in the address (and in the browser), so a reload
   opens the same program.
@@ -252,6 +280,10 @@ out from those files when the page loads. Change a value, reload, and the page f
 | Rest between sets, unless an exercise gives its own | 2 minutes | `MODEL.restSeconds` |
 | Sets and reps, unless an exercise gives its own | 3 × 8–15 | `MODEL.sets`, `MODEL.reps` |
 | Time one set takes | 45 seconds | `MODEL.setSeconds` |
+| Time a round of a superset takes more, for changing between its two exercises | 15 seconds | `MODEL.switchSeconds` |
+| Share of the weekly goal under which work counts as maintenance | a third; half for the Senior profile | `MODEL.weekKeep`, a profile's `weekKeep` |
+| How far from the weekly goal to the upper limit work counts as high | halfway | `MODEL.weekHigh` |
+| Muscles the week's work is read from: the most trained ones | 10 | `MODEL.workMuscles` |
 | Recommended readiness going into a session | 90% or more | `MODEL.readyGood` |
 | Share of the needed sets from which a session is productive; share of a full session from which it is heavy | 50%; 90% | `MODEL.productive` |
 | How fast the effect of extra sets fades (1 = not at all) | 0.5, a square root | `MODEL.returns` |
@@ -279,8 +311,30 @@ The profile for the person's age sets the rest (`PROFILES`):
 - **Masters and Senior values are estimates.** Research supports the
   direction (lower volume still works, recovery may be slower) but gives no
   exact numbers for these ages.
+- **Weekly work.** Counted are the ten muscles with the most sets in the
+  week. Their weekly sets are averaged, every muscle counting the same, and
+  the average is read on the five steps. It answers whether the muscles a person trains get
+  enough work; it does not see the muscles that are left out, which the chart
+  under it shows. Ten is a choice: research gives no number of muscles a
+  person trains.
+- **The five steps.** For the week's work and for one muscle alike: under a
+  third of the weekly goal the work counts as maintenance (half the goal for
+  the Senior profile, as older people need more to keep muscle), up to the goal
+  as light, from the goal to halfway to the upper limit as recommended, from
+  there to the limit as high, and above the limit as too much. For the Adult
+  profile the marks are 3.3, 10, 15 and 20 sets a week. The goal and the limit
+  come from the profile. The two other marks are a judgement: research gives
+  the direction (little is needed to keep muscle; more sets give more growth,
+  each one adding less) but no sharp steps, and no agreed upper end.
 - **Session length.** Every set takes the set time and is followed by its
   exercise's rest, except the last set of the session. Warm-up is not counted.
+- **Supersets.** A round is one set of each of the two exercises. It lasts as
+  long as the one that needs longer for a set and its rest, and no less than
+  the two sets, so each exercise keeps its own rest between its own sets. Going
+  from one exercise to the other and back adds the switch time to every round. Sets
+  that one has more of than the other are done on their own after the rounds.
+  A superset changes only the time: sets, fatigue and recovery are counted as
+  before. This is a rule of thumb, not a research finding.
 - **Fatigue decay.** Each session's fatigue fades exponentially. A muscle's
   recovery time is the point where the "recovered" share of a session's fatigue
   is left.

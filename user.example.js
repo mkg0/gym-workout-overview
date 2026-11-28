@@ -17,9 +17,12 @@ window.WO_USER = (() => {
 
   // Your week. A day lists its exercises by id; null is a rest day. A day may give an exercise values
   // of its own for that day with x(id, sets, reps, rest), and a set count may be a range, [3, 4].
+  // Two exercises done in turn, each in the other's rests, are a superset: mark the second of the
+  // two with ss(id) (`superset: true`). The session's length then counts their shared time once.
   const x = (id, sets, reps, rest) => ({ id, sets, reps, rest });
+  const ss = id => ({ id, superset: true });
   const PUSH = { name: 'Push', exercises: ['bench', 'ohp', 'incline_db', 'lateral', 'pushdown'] };
-  const PULL = { name: 'Pull', exercises: ['deadlift', 'lat_pd', 'cable_row', 'face_pull', 'curl'] };
+  const PULL = { name: 'Pull', exercises: ['deadlift', 'lat_pd', 'cable_row', 'face_pull', ss('curl')] };
   const LEGS = { name: 'Legs', exercises: ['squat', 'leg_press', 'leg_curl', x('calf_raise', 4), 'cable_crunch'] };
 
   // days: Monday to Sunday. Give as many programs as you like; the page lets you switch.
