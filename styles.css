@@ -305,8 +305,6 @@ li.drop-below::after { bottom: -1px; }
 .key span { display: inline-flex; align-items: center; gap: 7px; }
 .key i { display: block; width: 16px; height: 8px; border-radius: 999px; }
 .key svg { display: block; }
-.k-d { background: var(--load); }
-.k-i { background: var(--soft); }
 .k-o { background: var(--over); }
 .key i.k-z { height: 14px; border-radius: 3px; background: var(--wash); border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); }
 
@@ -317,7 +315,7 @@ li.drop-below::after { bottom: -1px; }
 .n-bar i.soft { background: var(--soft); }
 .n-bar.ink i { background: var(--text); }
 
-/* ---- the day block: three readings side by side, then the muscles, folded away ---- */
+/* ---- the day block: its readings side by side ---- */
 .day-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 52px; margin-top: 40px; }
 /* the readings share their rows: heading, figure, drawing and text start level across the columns */
 .dp { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; align-content: start; min-width: 0; }
@@ -383,32 +381,11 @@ li.drop-below::after { bottom: -1px; }
 .key i.k-w { background: var(--warm); }
 .key i.k-h { background: var(--hot); }
 /* the muscles: a heading that opens a row per muscle */
-.fold { margin-top: 56px; }
-.fold h3 button { display: inline-flex; align-items: baseline; gap: 10px; padding: 6px 0; font: inherit; color: inherit; }
-.fold h3 small { transition: color 0.16s ease-out; }
-@media (hover: hover) { .fold h3 button:hover small { color: var(--text); } }
-.chev { align-self: center; margin-left: 2px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform 0.16s ease-out; }
-[aria-expanded="true"] .chev { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .chev, .fold h3 small { transition: none; } }
-#day-rows[hidden] { display: none; }
-.mt { max-width: 780px; margin-top: 12px; }
-.mt-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 48px; align-items: center; gap: 16px; width: 100%; padding: 6px 0; font-size: 14.5px; }
-@media (hover: hover) { button.mt-row:hover { background: var(--wash); } }
-.mt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mt-bar { position: relative; display: flex; height: 6px; background: var(--hair); border-radius: 999px; }
-.mt-bar i { display: block; height: 100%; background: var(--load); }
-.mt-bar i.was { background: var(--soft); border-radius: 999px 0 0 999px; }
-.mt-bar i.ov { background: var(--over); }
-.mt-bar i:last-of-type { border-radius: 0 999px 999px 0; }
-.mt-bar b { position: absolute; top: -5px; bottom: -5px; width: 1.5px; background: var(--text); }
-.mt-val { text-align: right; font-size: 13px; }
-.mt-key { margin: 14px 0 0; }
 /* the two states of the body-fatigue curve, as pieces of its line, and the end of a piece that the next session cuts short */
 .key i.k-l1, .key i.k-l2, .key i.k-l3 { height: 6px; }
 .key i.k-l1 { background: linear-gradient(90deg, var(--load), var(--r3)); }
 .key i.k-l2 { background: var(--good); }
 .key i.k-l3 { background: linear-gradient(90deg, var(--load), var(--warm)); }
-.key i.k-m { width: 1.5px; height: 14px; border-radius: 0; background: var(--text); }
 
 /* notes */
 .n-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 44px; align-items: start; }
@@ -606,9 +583,6 @@ h3 + .key { margin: 6px 0 2px; }
   .sec-head { flex-wrap: wrap; }
   .day-parts { margin-top: 30px; }
   .dp .t-big { font-size: 48px; }
-  .fold { margin-top: 44px; }
-  .fold h3 button { flex-wrap: wrap; text-align: left; }
-  .mt-row { grid-template-columns: 124px minmax(0, 1fr) 40px; gap: 10px; }
   .vchart { --c1: 132px; --c3: 34px; --c4: 62px; --gap: 8px; }
   .v-name { font-size: 13px; }
   .tiles.three { grid-template-columns: minmax(0, 1fr); }
@@ -642,15 +616,13 @@ h3 + .key { margin: 6px 0 2px; }
   .editing .x-thru::after { left: 15px; }
   .x-del { width: 36px; height: 36px; margin: 8px 0 0 4px; }
   li.drop-above::before, li.drop-below::after { left: 32px; right: 40px; }
-  .fold h3 button { padding: 11px 0; }
-  .mt-row { padding: 10px 0; }
   .n-list button { padding: 10px 0; }
   .v-row { height: 36px; }
   .v-axis { height: 24px; }
   .v-star { width: 32px; margin-left: -8px; color: var(--none); }
   .swarm button::after { inset: -14px -5px; }
   .export-note a { display: inline-block; padding: 4px 0; }
-  .day:not([aria-current="true"]):active, .xrow:active, .n-list button:active, .v-row:not(.v-axis):active, button.mt-row:active { background: var(--wash); }
+  .day:not([aria-current="true"]):active, .xrow:active, .n-list button:active, .v-row:not(.v-axis):active { background: var(--wash); }
   .btn:active, .e-acts button:active, .x-edit button:not(:disabled):active, .x-all button:active { background: var(--text); border-color: var(--text); color: var(--ground); }
 }
 

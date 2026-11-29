@@ -213,12 +213,6 @@ it or above it:
   the next one. Where now falls between those hours, a broken line marks it.
   Pointing along the curve gives the level at that hour.
 
-Under them, folded away until it is opened:
-- **Fatigue after: carried in, then today:** one row per muscle the session
-  trains, with what it carried in, what today added, and the full-session
-  mark. Click a row to open that muscle. Once opened it stays open from day
-  to day.
-
 For a rest day: which muscles are still recovering, and how ready the next
 session's muscles will be.
 

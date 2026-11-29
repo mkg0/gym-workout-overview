@@ -634,9 +634,8 @@
     return { d, ex, rows, over, rehit, late, peak, most, dose, effect, main, short, sizes, mine, place, kind, word, ready, wasted, secs, lead, why };
   }
 
-  // ---- the day: how ready the body is for it, how hard it is and how long it takes, each against
-  // the range recommended for a good session; then, folded away until it is asked for, what it does
-  // to each muscle ----
+  // ---- the day: how ready the body is for it, how hard it is, how long it takes and what it adds
+  // to the body's fatigue, each against the range recommended for a good session ----
   // how hard, judged on the muscle loaded most: the name of each step, and what it means
   const STEPS = { light: 'Light', good: 'Productive', heavy: 'Heavy', over: 'Too much' };
   const readyText = f => (f.ready.worst && f.ready.left >= 0.05 ? `${MUSCLES[f.ready.worst].name} still ${MUSCLES[f.ready.worst].name.endsWith('s') ? 'carry' : 'carries'} ${pct(f.ready.left)} from earlier days.` : 'Every muscle it trains is recovered.');
@@ -647,7 +646,6 @@
   const scale = (v, zones, ticks = [], small = false) => `<span class="sc${small ? ' sm' : ''}" aria-hidden="true">${zones.map(([a, b, tone, more = '']) => `<i class="${tone}" style="left:${pc(a)};width:${pc(b - a)}${more}"></i>`).join('')}<b${zones.some(([a, b, tone]) => tone === 'good' && Math.round(v * 100) >= Math.round(a * 100) && Math.round(v * 100) <= Math.round(b * 100)) ? ' class="in"' : ''} style="left:${pc(v)}"></b></span>` +
     (ticks.length ? `<span class="sc-ticks" aria-hidden="true">${ticks.map(([x, t]) => `<span style="${x < 0.06 ? 'left:0' : x > 0.94 ? 'right:0' : `left:${pc(x)};transform:translateX(-50%)`}">${t}</span>`).join('')}</span>` : '');
   const RANGE = { ok: ['good', 'In range'], low: ['low', 'Below range'], high: ['low', 'Above range'], bad: ['over', 'Over the limit'] };
-  let showRows = false;   // the muscle rows stay folded until they are opened; then they stay open from day to day
 
   function dayBlock(d) {
     const f = dayFacts(d);
@@ -727,15 +725,6 @@
       scale(total / axis, [[0, MIN_LO / axis, ''], [MIN_LO / axis, MIN_HI / axis, 'good'], [MIN_HI / axis, 1, '']], [[0, '0'], [MIN_LO / axis, fmt(MIN_LO)], [MIN_HI / axis, fmt(MIN_HI)], [1, `${axis} min`]]),
       `${work} min of sets and ${total - work} min of rest.` + (f.ex.length > 1 ? ` ${EXERCISES[long.id].name} takes the longest, ${minutes(Math.max(...spans))} min.` : '') + paired);
 
-    const top = Math.max(1.25, f.peak.after * 1.05), w = v => (100 * v / top).toFixed(1) + '%';
-    const rows = f.rows.map(r => `<li><button class="mt-row" data-muscle="${r.m}" data-note title="Carried in ${pct(r.carry)}, added today ${pct(r.after - r.carry)}"><span class="mt-name">${MUSCLES[r.m].name}</span>` +
-      `<span class="mt-bar"><i class="was" style="width:${w(r.carry)}"></i><i class="${r.after > 1 ? 'ov' : ''}" style="width:${w(r.after - r.carry)}"></i><b style="left:${w(1)}"></b></span>` +
-      `<span class="fig mt-val">${pct(r.after)}</span></button></li>`).join('');
-    const fold = `<div class="fold"><h3><button data-fold aria-expanded="${showRows}" aria-controls="day-rows">Fatigue after: carried in, then today` +
-      `<small>${f.rows.length} ${plural(f.rows.length, 'muscle', 'muscles')}</small><svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button></h3>` +
-      `<div id="day-rows"${showRows ? '' : ' hidden'}><ul class="mt">${rows}</ul>` +
-      `<p class="key mt-key"><span><i class="k-i"></i>Carried in from earlier days</span><span><i class="k-d"></i>Added today</span>${f.over.length ? '<span><i class="k-o"></i>Above a full session</span>' : ''}<span><i class="k-m"></i>A full session</span></p></div></div>`;
-
     // The body as a whole: what the session adds to its fatigue, and whether it is ready again before
     // the next one. The level after the session is in the drawing, which is this session's piece of
     // the week's curve (see drawDayBody). (The figure is the step between the two levels as they are shown.)
@@ -746,7 +735,7 @@
         : `Ready again after about ${hrs(bo.ready)}, ${DAY_NAMES[when(bo.at).d]} at ${when(bo.at).text}. The next session is in ${hrs(bo.next)}.`),
       bo.ready == null ? 'Not ready in time' : 'Ready in time');
 
-    return secHead('The session', f.lead) + `<div class="day-parts">${ready}${hard}${time}${body}</div>` + fold;
+    return secHead('The session', f.lead) + `<div class="day-parts">${ready}${hard}${time}${body}</div>`;
   }
 
   // a rest day: what is still recovering, and whether it will be ready
@@ -1751,11 +1740,6 @@
       state.before = el.dataset.when === 'before';
       showMoment();
       return $('legend').querySelector(`[data-when="${el.dataset.when}"]`).focus();
-    }
-    if ((el = t.closest('[data-fold]'))) {   // the muscle rows of the day block, opened or folded away
-      showRows = !showRows;
-      el.setAttribute('aria-expanded', showRows);
-      return void ($('day-rows').hidden = !showRows);
     }
     if ((el = t.closest('[data-edit]')) && state.pinEx) {   // Reset: the held exercise's sets, reps and rest go back to the data's
       const e = exOf(state.pinEx);
