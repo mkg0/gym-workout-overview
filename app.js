@@ -3,7 +3,11 @@
   // is a person's own data laid over it: their profile and their programs take the place of the
   // default ones, and what they give for an exercise (their sets, reps or rest) goes over the
   // library's entry for it.
-  const SHARED = window.WO_DATA || {}, OWN = window.WO_USER || {};
+  // Served by server.js, the page has the person's saved data instead (window.WO_SAVED, which
+  // index.html asked the server for): it is read from there, and every change is written back to
+  // the server, into user.json. Nothing of it is kept in the browser then.
+  const SHARED = window.WO_DATA || {}, SAVED = window.WO_SAVED || null, SERVER = !!SAVED, USER = (SERVER && SAVED.user) || {};
+  const OWN = SERVER ? { PERSON: USER.person, PROGRAMS: USER.programs } : window.WO_USER || {};   // (saved sets, reps and rest are read further down, where the page's own changes are)
   const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, a[k] && b[k] ? { ...a[k], ...b[k] } : b[k] ?? a[k]]));
   const { DAYS, MUSCLES, PROFILES = [] } = SHARED;
   const EXERCISES = over(SHARED.EXERCISES, OWN.EXERCISES), MODEL = { ...SHARED.MODEL };
@@ -12,12 +16,12 @@
   // files' programs were at the time, so the page can tell when the file has changed since.
   const stored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const keep = (key, v) => { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); } catch {} };
-  const FILE = window.WO_USER ? 'user.js' : 'data.js';
+  const FILE = SERVER ? 'user.json' : window.WO_USER ? 'user.js' : 'data.js';
   const FILE_PERSON = OWN.PERSON || SHARED.PERSON || {};
   const FILE_MARK = JSON.stringify((Array.isArray(OWN.PROGRAMS) && OWN.PROGRAMS.length ? OWN.PROGRAMS : SHARED.PROGRAMS) || []);
-  let kept = stored('wo-programs'), keptPerson = stored('wo-person');
-  if (!kept || !Array.isArray(kept.list) || !kept.list.length || JSON.stringify(kept.list) === FILE_MARK) keep('wo-programs', kept = null);   // nothing kept, or the same as the file
-  if (!keptPerson || typeof keptPerson !== 'object' || JSON.stringify(keptPerson) === JSON.stringify(FILE_PERSON)) keep('wo-person', keptPerson = null);
+  let kept = SERVER ? null : stored('wo-programs'), keptPerson = SERVER ? null : stored('wo-person');
+  if (!SERVER && (!kept || !Array.isArray(kept.list) || !kept.list.length || JSON.stringify(kept.list) === FILE_MARK)) keep('wo-programs', kept = null);   // nothing kept, or the same as the file
+  if (!SERVER && (!keptPerson || typeof keptPerson !== 'object' || JSON.stringify(keptPerson) === JSON.stringify(FILE_PERSON))) keep('wo-person', keptPerson = null);
   const STALE = !!kept && kept.base !== FILE_MARK;   // the file's programs are not the ones the page's were made from
   const PERSON = { ...(keptPerson || FILE_PERSON) };
   const PROGRAMS = kept ? kept.list : JSON.parse(FILE_MARK);   // a copy: every day is its own, so one can be changed without the others
@@ -147,7 +151,7 @@
           out.push(`${EXERCISES[e.id].name} in “${name}” (“${p.name}”) cannot be a superset: ${i ? 'a superset is two exercises, and the one before it is in one already' : 'there is no exercise before it'}.`);
           join(e, false);
         });
-        return exercises.length ? { name, exercises } : null;   // a day with nothing left in it is a rest day
+        return exercises.length ? { name, ...(day.note ? { note: day.note } : {}), exercises } : null;   // a day with nothing left in it is a rest day (a note is not shown: it is only kept)
       });
     });
     return out;
@@ -395,7 +399,9 @@
   // A rest time set on the page is kept in this browser, by exercise, and takes the place of the data's.
   const SET_S = MODEL.setSeconds, REST_S = MODEL.restSeconds, SWITCH_S = MODEL.switchSeconds;
   let rests = {};
-  try { rests = JSON.parse(localStorage.getItem('wo-rest') || '{}') || {}; } catch {}
+  if (SERVER) { for (const [id, o] of Object.entries(USER.exercises || {})) if (Number.isFinite(o?.rest)) rests[id] = o.rest; }
+  else try { rests = JSON.parse(localStorage.getItem('wo-rest') || '{}') || {}; } catch {}
+  const keepRests = () => (SERVER ? saveUser() : keep('wo-rest', rests));
   const restOf = e => (Number.isFinite(rests[e.id]) ? rests[e.id] : e.rest ?? REST_S);
   const exSeconds = e => e.sets * (SET_S + restOf(e));
   // In a superset a round is one set of each. It lasts as long as the one of the two that needs
@@ -422,7 +428,8 @@
   // Sets and reps set on the page are kept in this browser as well, by exercise, so they hold on
   // every day the exercise is in. They take the place of the data's.
   let edits = {};
-  try { edits = JSON.parse(localStorage.getItem('wo-sets') || '{}') || {}; } catch {}
+  if (SERVER) { for (const [id, o] of Object.entries(USER.exercises || {})) { const e = { ...(Number.isFinite(o?.sets) ? { sets: o.sets } : {}), ...(typeof o?.reps === 'string' ? { reps: o.reps } : {}) }; if (Object.keys(e).length) edits[id] = e; } }
+  else try { edits = JSON.parse(localStorage.getItem('wo-sets') || '{}') || {}; } catch {}
   const editOf = e => edits[e.id] || {};
   const edited = e => Number.isFinite(editOf(e).sets) || typeof editOf(e).reps === 'string';
   function applyEdits() {
@@ -434,7 +441,7 @@
   applyEdits();
   function saveEdits() {
     for (const id of Object.keys(edits)) if (!Object.keys(edits[id]).length) delete edits[id];
-    try { localStorage.setItem('wo-sets', JSON.stringify(edits)); } catch {}
+    if (SERVER) saveUser(); else keep('wo-sets', edits);
     applyEdits(); A = analyze(P);
   }
   const attr = s => esc(String(s)).replace(/"/g, '&quot;');
@@ -756,13 +763,13 @@
   // A muscle can be starred as a target for growth. The stars are kept in this browser and hold in
   // every program; the starred muscles head the chart, in rank order, with the rest ranked under them.
   let stars = new Set();
-  try { stars = new Set([].concat(JSON.parse(localStorage.getItem('wo-stars') || '[]')).filter(m => MUSCLES[m])); } catch {}
+  try { stars = new Set([].concat(SERVER ? USER.stars || [] : JSON.parse(localStorage.getItem('wo-stars') || '[]')).filter(m => MUSCLES[m])); } catch {}
   // a star with rounded points: filled for a muscle that is a target for growth
   const STAR = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M11.17 4.88Q12.00 3.20 12.83 4.88L14.32 7.90Q14.76 8.80 15.75 8.94L19.09 9.43Q20.94 9.70 19.60 11.00L17.19 13.36Q16.47 14.05 16.64 15.04L17.21 18.36Q17.53 20.20 15.87 19.33L12.88 17.76Q12.00 17.30 11.12 17.76L8.13 19.33Q6.47 20.20 6.79 18.36L7.36 15.04Q7.53 14.05 6.81 13.36L4.40 11.00Q3.06 9.70 4.91 9.43L8.25 8.94Q9.24 8.80 9.68 7.90Z"/></svg>';
   const starTip = m => (stars.has(m) ? `<b>${MUSCLES[m].name}</b><span>A target for growth. Click to take the star away.</span>` : `<b>${MUSCLES[m].name}</b><span>Star it as a target for growth.</span>`);
   function toggleStar(m) {
     if (!stars.delete(m)) stars.add(m);
-    try { localStorage.setItem('wo-stars', JSON.stringify([...stars])); } catch {}
+    if (SERVER) saveUser(); else keep('wo-stars', [...stars]);
     hideTip(); renderVolume();
     $('volume').querySelector(`[data-star="${m}"]`)?.focus();
   }
@@ -1460,10 +1467,106 @@
   // ================= changing the program and the person on the page =================
   // The programs as they are written in a file: an exercise by its id, or with its own values for the day.
   const rawEx = e => { const own = Object.fromEntries(Object.entries(e.src).filter(([, v]) => v != null)); return Object.keys(own).length > 1 ? own : e.id; };
-  const rawProgram = p => ({ id: p.id, name: p.name, days: p.days.map(day => day && { name: day.name, exercises: day.exercises.map(rawEx) }) });
-  const made = raw => ({ id: raw.id, name: raw.name, days: raw.days.map(day => day && { name: day.name, exercises: day.exercises.map(e => entry(typeof e === 'string' ? { id: e } : { ...e })) }) });
-  // Kept in this browser, with what the file's programs were when the first change was made.
-  function saveList() { kept = { base: kept ? kept.base : FILE_MARK, list: PROGRAMS.map(rawProgram) }; keep('wo-programs', kept); }
+  // (a note on a program, a day or an exercise is not shown on the page; it is carried along and written back)
+  const noted = o => (o.note ? { note: o.note } : {});
+  const rawProgram = p => ({ id: p.id, name: p.name, ...noted(p), days: p.days.map(day => day && { name: day.name, ...noted(day), exercises: day.exercises.map(rawEx) }) });
+  const made = raw => ({ id: raw.id, name: raw.name, ...noted(raw), days: raw.days.map(day => day && { name: day.name, ...noted(day), exercises: day.exercises.map(e => entry(typeof e === 'string' ? { id: e } : { ...e })) }) });
+  // Kept in this browser, with what the file's programs were when the first change was made; or sent to the server.
+  function saveList() { if (SERVER) return void saveUser(); kept = { base: kept ? kept.base : FILE_MARK, list: PROGRAMS.map(rawProgram) }; keep('wo-programs', kept); }
+
+  // ---- saving to the server ----
+  // What the person has changed, as it is written into user.json: who they are, their own sets,
+  // reps and rest by exercise, the muscles they starred, and their programs.
+  let personNext = null;   // the person as just set on the page, until the page has started again with it
+  function userData() {
+    const was = USER.exercises || {}, exercises = {};
+    for (const id of new Set([...Object.keys(was), ...Object.keys(edits), ...Object.keys(rests)])) {
+      const e = { ...(Number.isFinite(edits[id]?.sets) ? { sets: edits[id].sets } : {}), ...(typeof edits[id]?.reps === 'string' ? { reps: edits[id].reps } : {}),
+        ...(Number.isFinite(rests[id]) ? { rest: rests[id] } : {}), ...noted(was[id] || {}) };
+      if (Object.keys(e).length) exercises[id] = e;
+    }
+    const person = personNext || USER.person;
+    return { ...noted(USER), ...(person ? { person } : {}), exercises, stars: [...stars], programs: PROGRAMS.map(rawProgram) };
+  }
+  // Every change is sent a moment after it is made, so a run of changes goes as one. The server
+  // asks for the PIN when this device has not given it: a pop-up takes it and the save goes again.
+  // Until a save has gone through, a line in the head of the page says that it has not.
+  const SEND = { 'Content-Type': 'application/json', 'X-Workout-Overview': '1' };
+  let saveTimer = null, unsaved = false, waiting = [];
+  function saveUser(now) {
+    if (SAVED.broken) return Promise.resolve();   // a user.json that cannot be read is left as it is
+    unsaved = true; clearTimeout(saveTimer);
+    return new Promise(done => { waiting.push(done); saveTimer = setTimeout(sendSave, now ? 0 : 400); });
+  }
+  async function sendSave() {
+    clearTimeout(saveTimer);
+    let r = null;
+    try { r = await fetch('api/user', { method: 'PUT', headers: { ...SEND, 'X-Version': SAVED.version || '' }, body: JSON.stringify(userData()) }); } catch {}
+    if (!r) return saveNote('The server cannot be reached. Your changes are not saved.', 'Try again', sendSave);
+    if (r.status === 401) {
+      const j = await r.json().catch(() => ({}));
+      SAVED.pin = !!j.pin; SAVED.local = !!j.local;
+      saveNote('Not saved yet.', SAVED.pin ? 'Enter the PIN' : 'Set a PIN', askPin);
+      return askPin();
+    }
+    // the file is not the one this page was loaded with: it was changed on another device or by hand
+    if (r.status === 409) return saveNote('user.json was changed somewhere else since this page was loaded. Your last change here is not saved.', 'Load it again', () => { unsaved = false; location.reload(); });
+    if (!r.ok) return saveNote('The server did not take the changes. They are not saved.', 'Try again', sendSave);
+    SAVED.version = (await r.json().catch(() => ({}))).version || '';
+    unsaved = false; saveNote();
+    waiting.splice(0).forEach(done => done());
+  }
+  let saveAct = null;
+  function saveNote(text, act, run) {
+    const el = $('save');
+    el.hidden = !text; saveAct = run || null;
+    el.innerHTML = text ? `<span>${text}</span>${act ? `<button>${act}</button>` : ''}` : '';
+  }
+  if (SERVER) {
+    $('save').addEventListener('click', e => { if (e.target.closest('button')) saveAct?.(); });
+    addEventListener('beforeunload', e => { if (unsaved) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
+  // The PIN's pop-up. A device gives the PIN once and the server remembers it. When no PIN is set
+  // yet, the first one is chosen here, which the server allows only on the computer it runs on.
+  const pinBox = $('pin'), pinA = $('pin-a'), pinB = $('pin-b');
+  const pinSay = text => { $('pin-err').textContent = text || ''; };
+  function askPin() {
+    if (!pinBox || pinBox.open) return;
+    const set = !SAVED.pin, can = SAVED.pin || SAVED.local;
+    $('pin-title').textContent = set ? 'Choose a PIN' : 'Enter the PIN';
+    $('pin-text').textContent = !can ? 'No PIN is set yet. Choose one on the computer that runs the server, then try here again.'
+      : set ? 'Changes are saved to a file on this computer. The PIN keeps other devices on your network from changing it. At least 6 digits.'
+      : 'This device has not given the PIN yet. It is asked for once, then remembered for 30 days.';
+    pinA.hidden = !can; pinB.hidden = !can || !set; pinA.value = pinB.value = ''; pinSay('');
+    pinA.placeholder = set ? 'New PIN' : 'PIN'; pinA.autocomplete = set ? 'new-password' : 'current-password';
+    $('pin-ok').textContent = !can ? 'Close' : set ? 'Set the PIN' : 'Save';
+    $('pin-cancel').hidden = !can;
+    pinBox.showModal();
+    if (can) pinA.focus();
+  }
+  const waitText = s => (s >= 90 ? `${Math.ceil(s / 60)} minutes` : `${s} seconds`);
+  if (SERVER && pinBox) {
+    $('pin-cancel').addEventListener('click', () => pinBox.close());
+    $('pin-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const set = !SAVED.pin, a = pinA.value.trim();
+      if (!(SAVED.pin || SAVED.local)) return pinBox.close();
+      if (set && !/^\d{6,64}$/.test(a)) { pinSay('A PIN is 6 digits or more.'); return pinA.focus(); }
+      if (set && a !== pinB.value.trim()) { pinSay('The two are not the same.'); return pinB.focus(); }
+      $('pin-ok').disabled = true;
+      let r = null;
+      try { r = await fetch('api/pin', { method: 'POST', headers: SEND, body: JSON.stringify(set ? { set: a } : { pin: a }) }); } catch {}
+      $('pin-ok').disabled = false;
+      if (!r) return pinSay('The server cannot be reached.');
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { SAVED.pin = SAVED.signedIn = true; pinBox.close(); pinA.value = pinB.value = ''; return sendSave(); }
+      pinSay(j.error === 'wait' ? `Too many wrong tries. Try again in ${waitText(j.wait)}.`
+        : j.error === 'wrong' ? `That is not the PIN.${j.left ? ` ${j.left} more ${plural(j.left, 'try', 'tries')} before a wait.` : ''}`
+        : j.error === 'unset' ? 'Choose the PIN on the computer that runs the server first.' : j.error === 'short' ? 'A PIN is 6 digits or more.' : 'That did not work.');
+      pinA.value = ''; pinA.focus();
+    });
+  }
   // after a change to the program: keep it, work the week out again and draw the page
   function commit(hold) {
     if (!hold) state.pinEx = state.hoverEx = null;
@@ -1498,7 +1601,7 @@
     el.innerHTML = `<label class="e-field"><span>Program name</span><input data-pname value="${attr(P.name)}" size="30" maxlength="60" autocomplete="off" spellcheck="false"></label>` +
       `<span class="e-acts"><button data-prog="new">New program</button><button data-prog="copy">Duplicate</button>` +
       (PROGRAMS.length > 1 ? ask('delete', 'Delete', `Delete “${esc(P.name)}”?`, 'Delete') : '') + `</span>` +
-      `<span class="e-acts e-note">` + (kept ? `<span>Your changes are kept in this browser.</span><button data-prog="file" title="A user.js with the programs, the person and the sets as the page has them now. Put it beside index.html to keep them in a file.">Save as user.js</button>` +
+      `<span class="e-acts e-note">` + (SERVER ? `<span>Changes are saved to user.json at once.</span>` : kept ? `<span>Your changes are kept in this browser.</span><button data-prog="file" title="A user.js with the programs, the person and the sets as the page has them now. Put it beside index.html to keep them in a file.">Save as user.js</button>` +
         ask('discard', 'Discard changes', `Go back to the programs in ${FILE}?`, 'Go back') : `<span>Changes are kept in this browser.</span>`) + `</span>`;
   }
 
@@ -1513,14 +1616,16 @@
       `<label class="e-field"><span>Born</span><input data-born type="number" min="1900" max="${new Date().getFullYear()}" value="${PERSON.born ?? new Date().getFullYear() - AGE}"></label>` +
       `<label class="e-field"><span>Trains at</span><input data-hour type="number" min="0" max="23" value="${Math.floor(WORKOUT_HOUR)}"><span>:00</span></label>` +
       `<span class="e-acts"><button data-person="save">Save</button><button data-person="close">Cancel</button>${keptPerson ? `<button data-person="file">Use the one in ${FILE}</button>` : ''}</span>` +
-      `<span class="e-note">Kept in this browser. The goals and recovery times follow the age.</span>`;
+      `<span class="e-note">${SERVER ? 'Saved to user.json.' : 'Kept in this browser.'} The goals and recovery times follow the age.</span>`;
   }
   function savePerson() {
     const el = $('person'), year = new Date().getFullYear(), born = Math.round(+el.querySelector('[data-born]').value), hour = Math.round(+el.querySelector('[data-hour]').value);
     const sex = el.querySelector('[data-sex].on')?.dataset.sex;
     if (!(born >= 1900 && born <= year)) return el.querySelector('[data-born]').focus();
     if (!(hour >= 0 && hour <= 23)) return el.querySelector('[data-hour]').focus();
-    keep('wo-person', { ...(sex ? { sex } : {}), born, workoutHour: hour });
+    const next = { ...(sex ? { sex } : {}), born, workoutHour: hour };
+    if (SERVER) { personNext = next; return void saveUser(true).then(reload); }   // the page starts again once the server has it
+    keep('wo-person', next);
     reload();
   }
 
@@ -1655,7 +1760,7 @@
     if ((el = t.closest('[data-edit]')) && state.pinEx) {   // Reset: the held exercise's sets, reps and rest go back to the data's
       const e = exOf(state.pinEx);
       delete edits[e.id]; delete rests[e.id];
-      try { localStorage.setItem('wo-rest', JSON.stringify(rests)); } catch {}
+      keepRests();
       saveEdits(); render();
       return $('side').querySelector('[data-sets="1"]')?.focus();
     }
@@ -1668,7 +1773,7 @@
     if ((el = t.closest('[data-rest]')) && state.pinEx) {   // the rest time of the exercise that is held
       const e = exOf(state.pinEx), step = el.dataset.rest;
       rests[e.id] = Math.max(0, Math.min(600, restOf(e) + +step));
-      try { localStorage.setItem('wo-rest', JSON.stringify(rests)); } catch {}
+      keepRests();
       renderSummary(); renderSide(); renderNotes();
       return $('side').querySelector(`[data-rest="${step}"]`)?.focus();
     }
@@ -1788,8 +1893,14 @@
   if (problems.length) {
     const el = $('notice');
     el.hidden = false;
-    el.innerHTML = `<b>${problems.length} ${plural(problems.length, 'thing', 'things')} in ${window.WO_USER ? 'data.js or user.js' : 'data.js'}${kept || keptPerson ? ', or in what this browser keeps,' : ''} ${plural(problems.length, 'needs', 'need')} a look</b>` +
+    el.innerHTML = `<b>${problems.length} ${plural(problems.length, 'thing', 'things')} in ${SERVER ? 'data.js or user.json' : window.WO_USER ? 'data.js or user.js' : 'data.js'}${kept || keptPerson ? ', or in what this browser keeps,' : ''} ${plural(problems.length, 'needs', 'need')} a look</b>` +
       `<ul>${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+  }
+  // a user.json that the server could not read: the page runs on the defaults, and leaves the file alone
+  if (SERVER && SAVED.broken) {
+    const el = $('notice');
+    el.hidden = false;
+    el.insertAdjacentHTML('beforeend', `<div class="n-stale"><b>user.json could not be read</b><p class="e-acts"><span>The page shows the default programs and saves nothing, so the file stays as it is. Mend it or take it away, then load the page again.</span></p></div>`);
   }
   // the file's programs are not the ones the page's own were made from: the person chooses
   if (STALE) {

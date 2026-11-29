@@ -6,8 +6,10 @@ You write your week as a list of exercises per day. The page shows, on a front
 and back body map, how much work each muscle gets, how tired it is after each
 session, and how that tiredness fades until the next one.
 
-It is plain HTML, CSS and JavaScript. There is no build step, no server and no
-account: open `index.html` in a browser.
+It is plain HTML, CSS and JavaScript. There is no build step and no account:
+open `index.html` in a browser. A small server comes with it for when you want
+your changes saved to a file and the page on your phone (see
+[Run it with the server](#run-it-with-the-server)).
 
 ![The week view: the body map with the week's plan beside it](docs/screenshot.jpg)
 
@@ -56,12 +58,48 @@ before any training data exists.
    or rest. Click a muscle to open its details.
 
 Changes you make on the page, the muscles you star and the program you chose
-are remembered in your browser.
+are remembered in your browser, or saved to a file when the page is run with
+the server.
+
+## Run it with the server
+
+```
+node server.js
+```
+
+It needs Node and nothing else. It prints two addresses: one for this
+computer and one for the other devices on your home network, such as your
+phone.
+
+- **Your changes go into `user.json`**, beside the page: your programs, who
+  you are, your own sets, reps and rest, and the muscles you starred. Every
+  change is saved at once. Git ignores the file.
+- **A PIN protects it.** Anyone who can reach the server can look at the page;
+  changing something needs the PIN. You choose it the first time you change
+  something, on the computer the server runs on. A device that has given the
+  PIN is remembered for 30 days.
+- **Wrong PINs make it wait.** After five wrong tries the server takes no more
+  for a minute, and the wait doubles with every further wrong try, up to an
+  hour. The PIN is kept only as a salted hash, in `.auth.json`. To choose a
+  new one, stop the server, delete `.auth.json` and start it again.
+- **Backups.** Before the first change of a day, the file as it was is copied
+  into `backups/`. The last 30 are kept.
+- **Notes.** A program, a day or an exercise in `user.json` may carry a
+  `"note"`. The page does not show notes; it keeps them when it saves.
+- **The connection is not encrypted.** The server speaks plain HTTP, which is
+  fine on a home network you trust and not on a shared or public one.
+
+`PORT=9000 node server.js` picks another port, `HOST=127.0.0.1 node server.js`
+keeps it to this computer, and `WO_DIR=/some/folder` keeps the saved files
+somewhere else. Without a `user.json` the page starts from the sample
+programs and writes the file on your first change.
 
 ## Make it yours
 
 Out of the box the page shows two sample programs for a default person, an
-adult of 30. There are two ways to put in your own.
+adult of 30. Run with the server, everything you change on the page is saved
+to `user.json` and that is all there is to it. Opened as a plain file, there
+are two ways to put in your own.
 
 **On the page.** Click **Edit** to change a program or start a new one, and
 click the profile at the top to set your sex, birth year and training hour.

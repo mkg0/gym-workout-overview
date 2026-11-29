@@ -4,8 +4,10 @@ A browser page that shows how a weekly training program loads each muscle. You
 pick a program, pick a day (or the whole week), and a front and back body map
 shows how tired every muscle is.
 
-It is plain HTML, CSS and JavaScript. There is no build step and no server:
-open `index.html` in a browser.
+It is plain HTML, CSS and JavaScript. There is no build step: open
+`index.html` in a browser. It can also be run with a small server of its own,
+`server.js`, which saves what is changed on the page to a file and lets other
+devices on the home network open it.
 
 ## What it is for
 
@@ -83,6 +85,38 @@ the charts follow every change at once.
   and the sets, reps and rest as the page has them, to put in the folder.
 - If the programs in the file change after they were changed on the page, the
   page says so and lets the person choose which to keep.
+- **Run with the server**, the changes are saved to `user.json` at once
+  instead, and there is nothing to discard or to save as a file (see "Saving
+  with the server").
+
+### Saving with the server
+- `node server.js` serves the page to this computer and to the home network.
+- Everything the person changes is written to one file, `user.json`: the
+  programs, who the numbers are for, their own sets, reps and rest by
+  exercise, and the muscles they starred. Nothing of it is kept in the browser
+  then, except which program is chosen.
+- Every change is saved a moment after it is made. A line at the top of the
+  page says when a change has not been saved yet, with a way to save it.
+- **PIN.** Looking at the page is open; changing something asks for a PIN in a
+  pop-up when the device has not given it. The first PIN is chosen on the
+  first change, and only on the computer the server runs on. A device that has
+  given it is remembered for 30 days.
+- **Wrong PINs.** After five wrong tries the server takes no more for a
+  minute; the wait doubles with every further wrong try, up to an hour. Tries
+  from the computer itself and from the network are counted apart, so a device
+  that guesses cannot lock out the person at the computer.
+- **Changed somewhere else.** A save is only taken from a page that has the
+  newest state of the file. When the file was changed on another device, or by
+  hand, since the page was loaded, the page says so and offers to load it
+  again; the change made on that page is not saved.
+- **Backups.** Before the first change of a day the file is copied aside; the
+  last 30 copies are kept.
+- **Notes.** A program, a day and an exercise may carry a note in the file.
+  Notes are not shown on the page; they are kept when it saves.
+- Without a `user.json` the page starts from the default person and the
+  sample programs, and the file is written on the first change.
+- Opened as a plain file, or from a web host without the server, the page
+  works as before and keeps changes in the browser.
 
 ### Day summary
 - The selected day's name, with its number of sets, exercises, minutes and
@@ -421,7 +455,12 @@ default ones, and what it gives for an exercise goes over the library's entry.
 Without it the page runs on the defaults. To make one, copy `user.example.js`
 to `user.js` and change it.
 
-What is changed on the page itself is kept in the browser, on top of both
+Run with the server, a third file takes the place of `user.js` and of what the
+browser keeps: **`user.json`**, which the server reads and writes. It holds
+the person, their own sets, reps and rest by exercise, the starred muscles and
+the programs, and may hold notes. It is not part of the repository either.
+
+Without the server, what is changed on the page itself is kept in the browser, on top of both
 files: sets, reps and rest, the starred muscles, the chosen program, and the
 programs and the person once they are changed there (see "Changing a program
 on the page"). A program or person changed on the page takes the place of the
@@ -464,6 +503,8 @@ an older copy of them.
 | `data.js` | Shared data: muscles, exercise library, profiles by age, the rules the numbers follow, and the default person and sample programs |
 | `user.js` | One person's own profile, programs and sets (not in the repository) |
 | `user.example.js` | A starting point for `user.js` |
+| `server.js` | Serves the page and saves what is changed on it, behind a PIN (plain Node, no packages) |
+| `user.json` | What the server saves: one person's programs, profile, sets and stars (not in the repository) |
 | `body.js` | Body map shapes (generated, do not edit by hand) |
 | `img/` | Shading images for the two figures (generated) |
 | `app.js` | Fatigue model, charts, rendering and interaction |

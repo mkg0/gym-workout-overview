@@ -36,6 +36,9 @@
   <div class="ebar" id="person" hidden></div>
   <div class="ebar" id="ebar" hidden></div>
 
+  <!-- served by server.js: says when a change has not been saved yet, with a way to save it -->
+  <p class="save" id="save" role="status" hidden></p>
+
   <!-- what the check of data.js and user.js found, if anything -->
   <div class="notice" id="notice" role="status" hidden></div>
 
@@ -78,13 +81,36 @@
   <svg id="mini-front" class="body" aria-hidden="true"></svg><svg id="mini-back" class="body" aria-hidden="true"></svg>
 </button>
 
+<!-- served by server.js: the PIN, asked for when something is changed and this device has not given it yet -->
+<dialog class="pin" id="pin" aria-labelledby="pin-title">
+  <form id="pin-form">
+    <h2 id="pin-title"></h2>
+    <p id="pin-text"></p>
+    <input id="pin-a" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="64" aria-label="PIN">
+    <input id="pin-b" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="64" placeholder="The same again" autocomplete="new-password" aria-label="The PIN again">
+    <p class="pin-err" id="pin-err" role="alert"></p>
+    <p class="e-acts"><button type="button" id="pin-cancel">Not now</button><button id="pin-ok" data-yes></button></p>
+  </form>
+</dialog>
+
 <script>
-  // user.js is a person's own data and may not be there: the page then runs on what data.js starts with
-  for (const file of ['data.js', 'user.js', 'body.js', 'app.js']) {
-    const s = document.createElement('script');
-    s.src = file + WO_FRESH; s.async = false;   // in order
-    document.body.append(s);
-  }
+  // Served by server.js, the page first asks it for the person's saved data (api/user) and runs on
+  // that; every change then goes back to the server. Opened as a file, or from a plain web host,
+  // there is no such thing: it runs on data.js and on user.js, a person's own data, which may not
+  // be there, and keeps changes in the browser.
+  (async () => {
+    let saved = null;
+    if (document.querySelector('meta[name="workout-overview-server"]')) try {   // the mark server.js puts in the head
+      const r = await fetch('api/user', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (r.ok && (r.headers.get('content-type') || '').includes('json')) saved = await r.json();
+    } catch {}
+    if (saved && saved.app === 'workout-overview') window.WO_SAVED = saved; else saved = null;
+    for (const file of ['data.js', ...(saved ? [] : ['user.js']), 'body.js', 'app.js']) {
+      const s = document.createElement('script');
+      s.src = file + WO_FRESH; s.async = false;   // in order
+      document.body.append(s);
+    }
+  })();
 </script>
 </body>
 </html>

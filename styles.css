@@ -64,6 +64,25 @@ b, strong { font-weight: 500; }
    Fields and steps are pills, like every other control; nothing is drawn around a group of them. */
 .btn.on { background: var(--text); color: var(--ground); }
 .ebar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 26px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+/* served by server.js: a change that has not been saved yet, with what to do about it */
+.save { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 16px; font-size: 13px; font-weight: 500; }
+.save[hidden] { display: none; }
+.save::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--warm); }
+.save button { height: 26px; padding: 0 11px; border-radius: 999px; background: var(--text); font-size: 12.5px; line-height: 1; color: var(--ground); }
+/* the PIN's pop-up */
+.pin { position: fixed; inset: 0; margin: auto; width: min(360px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); padding: 26px 26px 22px; border: 0; border-radius: 26px; background: var(--ground); color: var(--text); box-shadow: 0 30px 80px rgba(40, 20, 100, 0.28); }
+.pin::backdrop { background: rgba(23, 21, 31, 0.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pin h2 { font-size: 26px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; }
+.pin p { margin-top: 10px; font-size: 13.5px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.pin input { display: block; width: 100%; height: 44px; margin-top: 14px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 999px; background: none; font: inherit; font-size: 18px; letter-spacing: 0.2em; color: var(--text); }
+.pin input::placeholder { letter-spacing: 0; font-size: 14px; color: var(--muted); }
+.pin input:focus { border-color: var(--text); outline: none; }
+.pin input[hidden] { display: none; }
+.pin .pin-err { min-height: 1.45em; font-weight: 500; color: var(--text); }
+.pin .e-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.pin .e-acts button { height: 34px; padding: 0 16px; font-size: 13.5px; }
+.pin .e-acts button[hidden] { display: none; }
+.pin .e-acts button:disabled { opacity: 0.5; }
 .ebar[hidden] { display: none; }
 .e-field { display: inline-flex; align-items: center; gap: 10px; }
 .e-field input, .x-add input { height: 30px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 999px; background: none; font: inherit; font-size: 14px; color: var(--text); }

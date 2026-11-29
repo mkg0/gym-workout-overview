@@ -14,3 +14,9 @@ user.js
 ecorche.structures.json
 tools/body/out/
 tools/body/__pycache__/
+
+# what server.js keeps: your saved program and profile, its backups, and the PIN (as a hash)
+user.json
+backups/
+.auth.json
+*.tmp
