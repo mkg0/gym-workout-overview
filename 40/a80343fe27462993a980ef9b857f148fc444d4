@@ -1,0 +1,23 @@
+project.md
+  s_582633e3788e49::t_4a43918ca73b69 458-460,644
+tools/body/trace.py
+  s_582633e3788e49::t_4a43918ca73b69 80-87,89,92,97-99
+body.js
+  s_582633e3788e49::t_4a43918ca73b69 39-40,77-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "40a80343fe27462993a980ef9b857f148fc444d4",
+  "prompts": {},
+  "sessions": {
+    "s_582633e3788e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc0b4cc2-a5b3-4082-baa2-c4888f997b35",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
