@@ -1,0 +1,23 @@
+styles.css
+  s_582633e3788e49::t_c26101ff586521 318
+  s_582633e3788e49::t_f5d1a1d850ae21 625
+app.js
+  s_582633e3788e49::t_c26101ff586521 637-638
+  s_582633e3788e49::t_c2dcd202c3e9d2 738
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "eddcbb7064594f99088b94515e5b69ac4b3c6f81",
+  "prompts": {},
+  "sessions": {
+    "s_582633e3788e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc0b4cc2-a5b3-4082-baa2-c4888f997b35",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
