@@ -455,8 +455,9 @@ The profile for the person's age sets the rest (`PROFILES`):
     lower chest, as the lower fibres pull the arm down and the angle of the
     press moves the work along the chest (Lauver 2016, Chaves 2020). The model
     has the chest below the collarbone part as one structure, so the line
-    between the two parts is drawn by hand, along the fibres from the armpit
-    to the breastbone.
+    between the two parts is drawn by hand, as anatomy and training diagrams
+    draw it: the lower chest is a band along the muscle's lower edge, narrow
+    at the armpit and widest under the middle of the muscle.
   - A part's fatigue is the muscle's own calculation run on the part's sets,
     with the muscle's recovery time. It colours the figures and nothing else.
   The triceps, quads and calves shares follow research. The others follow how
@@ -640,7 +641,7 @@ muscles that have parts, which structures make up which part, and each outline
 of such a muscle carries its part in `body.js`. A part should be visible in
 one of the two views, or it cannot be pointed at; a hidden structure is
 counted with its neighbour. Where the model has one structure for what the
-page shows as two parts, `CUTS` in `trace.py` divides it by a straight line:
+page shows as two parts, `CUTS` in `trace.py` divides it by a curve:
 the mid / lower chest is the only such muscle.
 
 - **Where the model is.** The model (`ecorche.glb`, `ecorche.structures.json`,

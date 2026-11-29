@@ -77,21 +77,26 @@ PARTS = [
     ('forearms', 'brachioradialis', r'brachioradialis'),
     ('forearms', 'extensors', r'extensor|abductor pollicis longus|anconeus'),   # the anconeus lies with them on the back of the arm
 ]
-# A structure the model has as one, divided between two parts by a straight line: (muscle, pattern
-# on the structure names, the line as x0, y0, x1, y1 in figure units on the image-left half, the
-# part below the line). What is above keeps the part that PARTS gives the structure. The chest
-# below the collarbone part is one structure but for a sliver at its lower edge, so its lower
-# two fifths are cut off along the fibres, from the armpit to the breastbone.
+# A structure the model has as one, divided between two parts by a curve: (muscle, pattern on the
+# structure names, the curve, the part below it). The curve is a quadratic Bézier in figure units
+# on the image-left half, from x0, y0 by way of the control point cx, cy to x1, y1, running left to
+# right. What is above it keeps the part that PARTS gives the structure.
+# The chest below the collarbone part is one structure but for a sliver at its lower edge. The
+# lower chest is cut off as anatomy and training diagrams draw it: the parts of the chest fan out
+# from the arm, and the lowest is a band along the muscle's lower edge, narrow at the armpit and
+# widest under the middle of the muscle, about a quarter of what the figure shows of it.
 CUTS = [
-    ('chest_lower', r'sternocostal part of .*pectoralis major', (56.0, 103.5, 100.0, 114.0), 'lower'),
+    ('chest_lower', r'sternocostal part of .*pectoralis major', (56.0, 103.5, 76.0, 118.0, 100.0, 114.0), 'lower'),
 ]
 def cut_parts(key, name, mask, pk):
-    for k, rx, (x0, y0, x1, y1), below in CUTS:
+    for k, rx, (x0, y0, cx, cy, x1, y1), below in CUTS:
         if k == key and re.search(rx, name, re.I):
             ys, xs = np.mgrid[:mask.shape[0], :mask.shape[1]]
             x = (xs + 0.5) / PX
             x = np.where(x > CX, 2 * CX - x, x)
-            under = (ys + 0.5) / PX > y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+            t = np.linspace(0, 1, 200)
+            bx, by = ((1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b for a, c, b in ((x0, cx, x1), (y0, cy, y1)))
+            under = (ys + 0.5) / PX > np.interp(x, bx, by)
             return [(mask & ~under, pk), (mask & under, below)]
     return [(mask, pk)]
 def part_of(key, name):
