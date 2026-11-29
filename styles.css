@@ -20,6 +20,7 @@
   --load: #e0241c;
   --soft: #f3a797;        /* indirect sets */
   --over: #6a0a10;        /* over the limit */
+  --kid: #7f7b93;         /* the bar of a muscle's part in the chart of weekly sets */
   --good: #12b383;        /* the recommended range of a reading, and a reading inside it */
   /* the other steps of "how intense it is", from easy to too much, around that green */
   --cool: #62b4f4; --warm: #f6b43f; --hot: #ee5c47;
@@ -151,7 +152,16 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .b-sil { fill: none; stroke: rgba(40, 30, 80, 0.36); stroke-width: 0.4; }
 .b-base, .b-rest, .rm, .b-shade, .b-line, .b-sil { pointer-events: none; }
 .bm { fill: transparent; stroke: transparent; stroke-width: 1.1; cursor: pointer; }
-.bm.sel { stroke: var(--text); stroke-width: 1.8; }
+/* what is selected has one line round its overall form, not one round each of its shapes */
+.bo { fill: none; stroke: transparent; stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.bo.sel { stroke: var(--text); }
+/* the notes of the exercise that is shown: beside the body, each with a fine line to its muscle */
+.b-notes { pointer-events: none; }
+.b-notes .bn-line { fill: none; stroke: var(--text); opacity: 0.5; }
+.b-notes .bn-dot { fill: var(--text); stroke: var(--ground); stroke-width: 0.3; }
+.b-notes text { paint-order: stroke; stroke: var(--ground); stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.bn-name { font-weight: 500; fill: var(--text); }
+.bn-info { fill: var(--muted); }
 
 /* ---- the scale under the figures ---- */
 .legend { max-width: 430px; margin: 18px auto 0; }
@@ -186,6 +196,7 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 /* ---- the muscle under the pointer: it keeps its colour while the others wash out a little ---- */
 .rm { transition: fill 0.16s ease-out, opacity 0.16s ease-out; }
 .hovering .rm:not(.hov) { opacity: 0.55; }
+.hovering .rm.near:not(.hov) { opacity: 0.8; }   /* the other part of the muscle whose part is pointed at: faded, but less */
 
 /* ---- exercises ---- */
 .panel { grid-area: panel; min-width: 0; padding-top: 64px; }
@@ -420,6 +431,22 @@ li.drop-below::after { bottom: -1px; }
 .v-row.starred .v-name, .v-row.starred .v-val { font-weight: 600; }
 .key .k-star { gap: 5px; }
 .v-row.sel .v-name { font-weight: 500; }
+/* a part of a muscle, under the muscle's row: set in, lower and quieter */
+/* under the chart: the button that folds it to the starred muscles and opens it again */
+.v-more { margin-top: 18px; }
+.v-more .btn { display: inline-flex; align-items: center; gap: 8px; }
+.chev { fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform 0.16s ease-out; }
+[aria-expanded="true"] > .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+.v-row.v-part { height: 22px; }
+.v-part .v-name { padding-left: 34px; font-size: 13px; color: var(--muted); font-weight: 400; }
+.v-part .v-name::before { content: ""; position: absolute; left: 22px; top: 50%; width: 7px; border-top: 1px solid var(--edge); }
+.v-part .v-bar { height: 4px; }
+.v-part .v-bar .d { background: var(--kid); }   /* a part's bar is not the red of the muscles' */
+.v-part .v-val { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.v-row.starred + .v-part .v-name, .v-row.v-part .v-name { font-weight: 400; }
+.v-row.v-part.sel .v-name, .v-row.v-part.sel .v-val { font-weight: 600; color: var(--text); }
+.v-row.v-part.sel::before { top: 5px; bottom: 5px; }
 .v-row.sel::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; background: var(--load); border-radius: 3px; }
 .v-bar { display: flex; height: 6px; }
 .v-bar i { display: block; flex: none; height: 100%; box-sizing: border-box; border-right: 2px solid var(--ground); }
@@ -496,6 +523,20 @@ h3 + .key { margin: 6px 0 2px; }
 .sheet .t-big { font-size: 32px; }
 .sheet .t-big span { font-size: 13px; }
 .sheet h3 { margin: 24px 0 8px; }
+/* the parts of a muscle, in its sheet: one row each, which can be chosen */
+.p-list { margin-top: 4px; }
+.p-list button { display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; align-items: center; gap: 12px; width: calc(100% + 20px); margin: 0 -10px; padding: 7px 10px; border-radius: 12px; font-size: 14.5px; }
+@media (hover: hover) { .p-list button:hover { background: var(--wash); } }
+.p-list button.on { background: var(--wash); font-weight: 600; }
+.p-hint { margin: 6px 0 0; max-width: 46ch; line-height: 1.45; }
+/* a muscle's second part has the ink colour, in its own row and wherever a bar is its */
+.n-bar.p2 i { background: var(--text); }
+.n-bar.p2 i.soft { background: color-mix(in srgb, var(--text) 42%, transparent); }
+.n-bar.p3 i { background: var(--muted); }   /* a third part, for the muscles that have three */
+.n-bar.p3 i.soft { background: color-mix(in srgb, var(--muted) 42%, transparent); }
+.n-bars { display: grid; gap: 3px; }   /* one bar per part, one over the other */
+.hits li[data-hit] { cursor: default; }
+.p-hint button { text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
 .hits li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 70px 36px; align-items: center; gap: 12px; padding: 7px 0; }
 .h-day { font-size: 12px; color: var(--muted); }
 .h-name { font-size: 14.5px; line-height: 1.25; }

@@ -23,86 +23,128 @@ window.WO_DATA = (() => {
   // recovery = hours until a session's fatigue has faded to MODEL.recoveredAt (10%), for the Adult
   //            profile; other profiles stretch it
   // size = how much the muscle counts in whole-body fatigue (rough share of muscle mass, lats = 1)
+  // parts = for a muscle the figures can show in parts: the parts, by key, with their names. Parts
+  //         are only for looking closer on the figures: sets per part. Fatigue, goals and
+  //         everything else are worked out for the whole muscle. The keys are those body.js gives
+  //         the muscle's outlines (tools/body/trace.py, PARTS). A part that lies hidden is counted
+  //         with its neighbour: the medial head of the triceps with the lateral, the gluteus
+  //         minimus with the medius, the vastus intermedius with the other vasti.
   const MUSCLES = {
     chest_upper: { name: 'Upper chest', recovery: 60, size: 0.5 },
-    chest_lower: { name: 'Mid / lower chest', recovery: 72, size: 0.9 },
+    chest_lower: { name: 'Mid / lower chest', recovery: 72, size: 0.9, parts: { mid: 'Mid chest', lower: 'Lower chest' } },
     delt_front:  { name: 'Front delts', recovery: 48, size: 0.4 },
     delt_side:   { name: 'Side delts', recovery: 48, size: 0.4 },
     delt_rear:   { name: 'Rear delts', recovery: 48, size: 0.3 },
     traps_upper: { name: 'Upper traps', recovery: 48, size: 0.4 },
-    traps_mid:   { name: 'Mid / lower traps', recovery: 60, size: 0.6 },
+    traps_mid:   { name: 'Mid / lower traps', recovery: 60, size: 0.6, parts: { middle: 'Middle traps', lower: 'Lower traps' } },
     lats:        { name: 'Lats', recovery: 72, size: 1.0 },
     lower_back:  { name: 'Lower back', recovery: 96, size: 0.7 },
-    biceps:      { name: 'Biceps', recovery: 48, size: 0.4 },
-    triceps:     { name: 'Triceps', recovery: 48, size: 0.6 },
-    forearms:    { name: 'Forearms', recovery: 36, size: 0.4 },
+    biceps:      { name: 'Biceps', recovery: 48, size: 0.4, parts: { heads: 'Biceps brachii', brachialis: 'Brachialis' } },
+    triceps:     { name: 'Triceps', recovery: 48, size: 0.6, parts: { long: 'Long head', lateral: 'Lateral head' } },
+    forearms:    { name: 'Forearms', recovery: 36, size: 0.4, parts: { brachioradialis: 'Brachioradialis', flexors: 'Forearm flexors', extensors: 'Forearm extensors' } },
     abs:         { name: 'Abs', recovery: 36, size: 0.5 },
     obliques:    { name: 'Obliques', recovery: 36, size: 0.5 },
-    glutes:      { name: 'Glutes', recovery: 72, size: 1.2 },
-    quads:       { name: 'Quads', recovery: 72, size: 1.6 },
+    glutes:      { name: 'Glutes', recovery: 72, size: 1.2, parts: { max: 'Gluteus maximus', med: 'Gluteus medius' } },
+    quads:       { name: 'Quads', recovery: 72, size: 1.6, parts: { rectus: 'Rectus femoris', vasti: 'Vasti' } },
     hamstrings:  { name: 'Hamstrings', recovery: 72, size: 1.0 },
     adductors:   { name: 'Adductors', recovery: 72, size: 0.8 },
-    calves:      { name: 'Calves', recovery: 48, size: 0.6 },
+    calves:      { name: 'Calves', recovery: 48, size: 0.6, parts: { gastroc: 'Gastrocnemius', soleus: 'Soleus' } },
   };
 
   const P = 1, M = 0.75, S = 0.5;
+  // parts: how much of what an exercise does for a muscle reaches each of its parts, where that is
+  // not all of it. { triceps: { long: 0.5 } } says that a set counts for the long head half as much
+  // as it counts for the triceps; a part that is not named gets the muscle's full share.
+  // The direction of each follows research where there is some, and is a judgement otherwise:
+  //   Triceps. Presses grow the lateral head more than the long head, and a triceps extension
+  //     the long head more than a press does (Brandão 2020): a press counts half for the long head.
+  //     Every extension counts in full for both heads. With the arm overhead all heads grow more
+  //     than with the arm at the side, the long head no more so than the others (Maeo 2022), so a
+  //     pushdown is not given less for the long head: parts say where the work goes, not how much there is.
+  //   Glutes. Hip extension (hip thrust, deadlift, squat) is the work of the gluteus maximus, and
+  //     moving the leg out to the side that of the medius, where the upper part of the maximus helps.
+  //   Mid / lower traps. Rows pull the shoulder blades together, the work of the middle part
+  //     (highest in seated rows: Lehman 2004), with the lower part helping; a bent-over row, a fly
+  //     to the back and a face pull bring the lower part in more. Pull-ups and pulldowns count
+  //     equally for both, as no measurement found sets the two apart there, and so does a shrug with
+  //     the arms held out, which is done to bring the lower part in.
+  //   Biceps. Measurements find the biceps about as active with any grip and can hardly reach the
+  //     brachialis under it, so the small difference given to a neutral or overhand grip, where the
+  //     biceps pulls at a worse angle, is a judgement.
+  //   Mid / lower chest. The lower fibres pull the arm down as well as in, so dips count a little
+  //     less for the mid chest, and an incline press, which takes the work up the chest, half for
+  //     the lower (Lauver 2016, Chaves 2020). A flat press and a fly count in full for both. The
+  //     model has no separate structure for the two: the line between them is drawn by hand.
+  //   Quads. The rectus femoris also crosses the hip, so a lift that straightens hip and knee
+  //     together (squat, leg press, lunge, deadlift) hardly grows it while the vasti grow
+  //     (Kubo 2019, Zabaleta-Korta 2021): such a lift counts a quarter for it. A leg extension
+  //     counts in full for both.
+  //   Calves. With the knee straight both parts work; with the knee bent the gastrocnemius is
+  //     slack and hardly grows, the soleus as much as standing (Kinoshita 2023): a seated raise
+  //     counts a quarter for the gastrocnemius.
+  //   Forearms. No growth was measured part by part, so all of this is a judgement from what the
+  //     parts do. Holding a weight is the work of the flexors, with the extensors keeping the
+  //     wrist still (half). The brachioradialis bends the elbow: it counts in full where the elbow
+  //     bends with the palm down or turned in, a little less with the palm up, and a quarter where
+  //     the arm stays straight. A hammer curl is in the library as forearm work for the
+  //     brachioradialis, so there the other two count half.
   const EXERCISES = {
-    bench:       { name: 'Bench press', muscles: { chest_lower: P, chest_upper: M, delt_front: M, triceps: S } },
-    incline_db:  { name: 'Incline dumbbell press', muscles: { chest_upper: P, delt_front: M, chest_lower: S, triceps: S } },
+    bench:       { name: 'Bench press', muscles: { chest_lower: P, chest_upper: M, delt_front: M, triceps: S }, parts: { triceps: { long: 0.5 } } },
+    incline_db:  { name: 'Incline dumbbell press', muscles: { chest_upper: P, delt_front: M, chest_lower: S, triceps: S }, parts: { chest_lower: { lower: 0.5 }, triceps: { long: 0.5 } } },
     cable_fly:   { name: 'Cable fly', muscles: { chest_lower: P, chest_upper: M, delt_front: S } },
     pec_deck:    { name: 'Pec deck machine', muscles: { chest_lower: P, chest_upper: M, delt_front: S } },
-    dips:        { name: 'Dips', muscles: { chest_lower: P, triceps: P, delt_front: M } },
-    ohp:         { name: 'Overhead press', muscles: { delt_front: P, delt_side: S, triceps: S, traps_upper: S } },
-    db_press:    { name: 'Dumbbell shoulder press', muscles: { delt_front: P, delt_side: S, triceps: S } },
+    dips:        { name: 'Dips', muscles: { chest_lower: P, triceps: P, delt_front: M }, parts: { chest_lower: { mid: 0.75 }, triceps: { long: 0.5 } } },
+    ohp:         { name: 'Overhead press', muscles: { delt_front: P, delt_side: S, triceps: S, traps_upper: S }, parts: { triceps: { long: 0.5 } } },
+    db_press:    { name: 'Dumbbell shoulder press', muscles: { delt_front: P, delt_side: S, triceps: S }, parts: { triceps: { long: 0.5 } } },
     lateral:     { name: 'Lateral raise', muscles: { delt_side: P } },
-    rear_fly:    { name: 'Reverse fly machine', muscles: { delt_rear: P, traps_mid: S } },
-    face_pull:   { name: 'Face pull', muscles: { delt_rear: P, traps_mid: M } },
-    shrug:       { name: 'Dumbbell shrug', muscles: { traps_upper: P, forearms: S } },
+    rear_fly:    { name: 'Reverse fly machine', muscles: { delt_rear: P, traps_mid: S }, parts: { traps_mid: { lower: 0.75 } } },
+    face_pull:   { name: 'Face pull', muscles: { delt_rear: P, traps_mid: M }, parts: { traps_mid: { lower: 0.75 } } },
+    shrug:       { name: 'Dumbbell shrug', muscles: { traps_upper: P, forearms: S }, parts: { forearms: { brachioradialis: 0.25, extensors: 0.5 } } },
     pushdown:    { name: 'Tricep pushdown (rope)', rest: 90, muscles: { triceps: P } },
     oh_ext:      { name: 'Overhead triceps extension', muscles: { triceps: P } },
     skull:       { name: 'Skull crusher', muscles: { triceps: P } },
-    deadlift:    { name: 'Deadlift', sets: 3, reps: '5', rest: 180, muscles: { glutes: P, lower_back: P, hamstrings: M, quads: S, adductors: S, traps_upper: S, traps_mid: S, forearms: S } },
-    rdl:         { name: 'Romanian deadlift', muscles: { hamstrings: P, glutes: P, lower_back: M, forearms: S } },
-    back_ext:    { name: 'Back extension', muscles: { lower_back: P, glutes: M, hamstrings: M } },
-    chinup:      { name: 'Chin-up', reps: '6–12', muscles: { lats: P, biceps: P, traps_mid: S, delt_rear: S, forearms: S } },   // underhand grip: the biceps count in full
-    pullup:      { name: 'Pull-up', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S, forearms: S } },
-    lat_pd:      { name: 'Lat pulldown', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S } },
-    bb_row:      { name: 'Barbell row', muscles: { lats: P, traps_mid: P, delt_rear: M, biceps: S, lower_back: S, forearms: S } },
+    deadlift:    { name: 'Deadlift', sets: 3, reps: '5', rest: 180, muscles: { glutes: P, lower_back: P, hamstrings: M, quads: S, adductors: S, traps_upper: S, traps_mid: S, forearms: S }, parts: { quads: { rectus: 0.25 }, forearms: { brachioradialis: 0.25, extensors: 0.5 }, glutes: { med: 0.25 }, traps_mid: { lower: 0.5 } } },
+    rdl:         { name: 'Romanian deadlift', muscles: { hamstrings: P, glutes: P, lower_back: M, forearms: S }, parts: { forearms: { brachioradialis: 0.25, extensors: 0.5 }, glutes: { med: 0.25 } } },
+    back_ext:    { name: 'Back extension', muscles: { lower_back: P, glutes: M, hamstrings: M }, parts: { glutes: { med: 0.25 } } },
+    chinup:      { name: 'Chin-up', reps: '6–12', muscles: { lats: P, biceps: P, traps_mid: S, delt_rear: S, forearms: S }, parts: { forearms: { brachioradialis: 0.75, extensors: 0.5 } } },   // underhand grip: the biceps count in full
+    pullup:      { name: 'Pull-up', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S, forearms: S }, parts: { forearms: { extensors: 0.5 }, biceps: { heads: 0.75 } } },
+    lat_pd:      { name: 'Lat pulldown', muscles: { lats: P, biceps: M, traps_mid: S, delt_rear: S }, parts: { biceps: { heads: 0.75 } } },
+    bb_row:      { name: 'Barbell row', muscles: { lats: P, traps_mid: P, delt_rear: M, biceps: S, lower_back: S, forearms: S }, parts: { forearms: { extensors: 0.5 }, biceps: { heads: 0.75 }, traps_mid: { lower: 0.75 } } },
     // The seated cable row by grip. The grip sets the path of the elbows, and that decides the muscles: elbows
     // close to the body work the lats, elbows out to the sides work the rear delts. The shares are a judgement.
-    cable_row:        { name: 'Seated cable row (narrow grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S } },     // V-handle, palms facing
-    cable_row_hammer: { name: 'Seated cable row (hammer grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S } },     // palms facing, shoulder width
-    cable_row_under:  { name: 'Seated cable row (underhand grip)', muscles: { traps_mid: P, lats: P, biceps: M, delt_rear: S } },  // palms up: the biceps help more
-    cable_row_over:   { name: 'Seated cable row (overhand grip)', muscles: { traps_mid: P, lats: M, delt_rear: M, biceps: S } },   // palms down, shoulder width: elbows half out
-    row_wide:         { name: 'Seated cable row (wide grip)', muscles: { traps_mid: P, delt_rear: P, lats: S, biceps: S } },       // palms down, wide: elbows out to the sides
-    cable_row_one:    { name: 'One-arm cable row', muscles: { lats: P, traps_mid: M, delt_rear: S, biceps: S } },                  // one handle, elbow close, a longer pull
-    curl:        { name: 'Barbell curl', muscles: { biceps: P, forearms: S } },
+    cable_row:        { name: 'Seated cable row (narrow grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S }, parts: { biceps: { heads: 0.75 }, traps_mid: { lower: 0.5 } } },     // V-handle, palms facing
+    cable_row_hammer: { name: 'Seated cable row (hammer grip)', muscles: { traps_mid: P, lats: P, delt_rear: S, biceps: S }, parts: { biceps: { heads: 0.75 }, traps_mid: { lower: 0.5 } } },     // palms facing, shoulder width
+    cable_row_under:  { name: 'Seated cable row (underhand grip)', muscles: { traps_mid: P, lats: P, biceps: M, delt_rear: S }, parts: { traps_mid: { lower: 0.5 } } },  // palms up: the biceps help more
+    cable_row_over:   { name: 'Seated cable row (overhand grip)', muscles: { traps_mid: P, lats: M, delt_rear: M, biceps: S }, parts: { biceps: { heads: 0.75 }, traps_mid: { lower: 0.5 } } },   // palms down, shoulder width: elbows half out
+    row_wide:         { name: 'Seated cable row (wide grip)', muscles: { traps_mid: P, delt_rear: P, lats: S, biceps: S }, parts: { biceps: { heads: 0.75 }, traps_mid: { lower: 0.5 } } },       // palms down, wide: elbows out to the sides
+    cable_row_one:    { name: 'One-arm cable row', muscles: { lats: P, traps_mid: M, delt_rear: S, biceps: S }, parts: { biceps: { heads: 0.75 }, traps_mid: { lower: 0.5 } } },                  // one handle, elbow close, a longer pull
+    curl:        { name: 'Barbell curl', muscles: { biceps: P, forearms: S }, parts: { forearms: { brachioradialis: 0.75, extensors: 0.25 } } },
     incline_curl:{ name: 'Seated inclined dumbbell curl', muscles: { biceps: P } },
-    hammer:      { name: 'Hammer curl', muscles: { biceps: P, forearms: P } },
-    squat:       { name: 'Back squat', muscles: { quads: P, glutes: P, adductors: M, lower_back: S } },
-    front_squat: { name: 'Front squat', muscles: { quads: P, glutes: M, adductors: M, abs: S } },
-    leg_press:   { name: 'Leg press', muscles: { quads: P, glutes: S, adductors: S } },
-    lunge:       { name: 'Walking lunge', muscles: { quads: P, glutes: P, adductors: S, hamstrings: S } },
+    hammer:      { name: 'Hammer curl', muscles: { biceps: P, forearms: P }, parts: { forearms: { flexors: 0.5, extensors: 0.5 }, biceps: { heads: 0.75 } } },
+    squat:       { name: 'Back squat', muscles: { quads: P, glutes: P, adductors: M, lower_back: S }, parts: { quads: { rectus: 0.25 }, glutes: { med: 0.25 } } },
+    front_squat: { name: 'Front squat', muscles: { quads: P, glutes: M, adductors: M, abs: S }, parts: { quads: { rectus: 0.25 }, glutes: { med: 0.25 } } },
+    leg_press:   { name: 'Leg press', muscles: { quads: P, glutes: S, adductors: S }, parts: { quads: { rectus: 0.25 }, glutes: { med: 0.25 } } },
+    lunge:       { name: 'Walking lunge', muscles: { quads: P, glutes: P, adductors: S, hamstrings: S }, parts: { quads: { rectus: 0.25 }, glutes: { med: 0.5 } } },
     leg_ext:     { name: 'Leg extension', rest: 90, muscles: { quads: P } },
     leg_curl:    { name: 'Leg curl', muscles: { hamstrings: P } },
-    hip_thrust:  { name: 'Hip thrust', muscles: { glutes: P, hamstrings: S } },
+    hip_thrust:  { name: 'Hip thrust', muscles: { glutes: P, hamstrings: S }, parts: { glutes: { med: 0.25 } } },
     calf_raise:  { name: 'Standing calf raise', muscles: { calves: P } },
-    seated_calf: { name: 'Seated calf raise', muscles: { calves: P } },
+    seated_calf: { name: 'Seated calf raise', muscles: { calves: P }, parts: { calves: { gastroc: 0.25 } } },
     plank:       { name: 'Plank', muscles: { abs: P, obliques: M } },
     leg_raise:   { name: 'Hanging leg raise', muscles: { abs: P, obliques: M } },
     cable_crunch:{ name: 'Cable crunch', muscles: { abs: P } },
     twist:       { name: 'Cable woodchop', muscles: { obliques: P, abs: S } },
-    super_incline: { name: 'Super incline press', muscles: { chest_upper: P, delt_front: P, triceps: S } },
-    scott_curl:  { name: 'Dumbbell Scott curl', muscles: { biceps: P, forearms: S } },
+    super_incline: { name: 'Super incline press', muscles: { chest_upper: P, delt_front: P, triceps: S }, parts: { triceps: { long: 0.5 } } },
+    scott_curl:  { name: 'Dumbbell Scott curl', muscles: { biceps: P, forearms: S }, parts: { forearms: { brachioradialis: 0.75, extensors: 0.25 } } },
     lateral_machine: { name: 'Lateral machine', rest: 90, muscles: { delt_side: P } },
-    chest_press: { name: 'Machine chest press', muscles: { chest_lower: P, chest_upper: M, delt_front: M, triceps: S } },
+    chest_press: { name: 'Machine chest press', muscles: { chest_lower: P, chest_upper: M, delt_front: M, triceps: S }, parts: { triceps: { long: 0.5 } } },
     side_bend:   { name: 'Side bend', muscles: { obliques: P, lower_back: S } },
-    hip_abduction: { name: 'Hip abduction machine', muscles: { glutes: P } },   // the side of the glutes
+    hip_abduction: { name: 'Hip abduction machine', muscles: { glutes: P }, parts: { glutes: { max: 0.5 } } },   // the side of the glutes
     crunch_machine: { name: 'Abdominal crunch machine', muscles: { abs: P } },
     // for upper traps and triceps, from the research on which exercises work them hardest
-    shrug_out:   { name: 'Shrug with arms out 30°', muscles: { traps_upper: P, traps_mid: S, forearms: S } },   // cable or dumbbells, arms a little away from the body
-    upright_row: { name: 'Upright row (wide grip)', muscles: { delt_side: P, traps_upper: M, delt_front: S, biceps: S } },
-    cg_bench:    { name: 'Close-grip bench press', muscles: { triceps: P, chest_lower: M, delt_front: M, chest_upper: S } },
+    shrug_out:   { name: 'Shrug with arms out 30°', muscles: { traps_upper: P, traps_mid: S, forearms: S }, parts: { forearms: { brachioradialis: 0.25, extensors: 0.5 } } },   // cable or dumbbells, arms a little away from the body
+    upright_row: { name: 'Upright row (wide grip)', muscles: { delt_side: P, traps_upper: M, delt_front: S, biceps: S }, parts: { biceps: { heads: 0.75 } } },
+    cg_bench:    { name: 'Close-grip bench press', muscles: { triceps: P, chest_lower: M, delt_front: M, chest_upper: S }, parts: { triceps: { long: 0.5 } } },
   };
 
   // ---- what the page starts with; user.js takes the place of both ----

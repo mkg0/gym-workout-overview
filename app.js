@@ -204,6 +204,14 @@
     const x = Math.max(0, Math.min(1, v)) * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(x)), t = x - k;
     return `rgb(${STOPS[k].map((c, n) => Math.round(c + (STOPS[k + 1][n] - c) * t)).join(' ')})`;
   }
+  // Fatigue on the figures does not run evenly along those tones: most muscles sit low, between
+  // nothing and a quarter of a full session, so the low end gets more of the tones and 10% and 20%
+  // can be told apart. FAT_AT: the share of a full session at which each of the five tones is reached.
+  const FAT_AT = [0, 0.12, 0.25, 0.75, 1];   // evenly spread they would be at 0, 0.25, 0.5, 0.75 and 1: from 75% on nothing changes
+  function fatRamp(v) {
+    const x = Math.max(0, Math.min(1, v)), k = Math.min(FAT_AT.length - 2, FAT_AT.findLastIndex(a => x >= a));
+    return ramp((k + (x - FAT_AT[k]) / (FAT_AT[k + 1] - FAT_AT[k])) / (FAT_AT.length - 1));
+  }
 
   // ---- analysis ----
   function analyze(program) {
@@ -231,16 +239,18 @@
 
     // Fatigue in effective sets at hour t of the week, assuming the program
     // repeats every week (so Monday carries what is left from last week).
-    function at(m, t) {
+    // eff: the sets a day gives, where they are not the muscle's own: those of one of its parts.
+    function at(m, t, eff = d => day[d][m].eff) {
       // half-life: the muscle's recovery time is when RECOVERED_AT of a session's fatigue is left
       const hl = MUSCLES[m].recovery * Math.log(2) / Math.log(1 / RECOVERED_AT);
       const wrap = 1 / (1 - 2 ** (-WEEK_H / hl));
       let v = 0;
       day.forEach((load, d) => {
-        if (!load[m].eff) return;
+        const sets = eff(d);
+        if (!sets) return;
         let dt = t - (d * 24 + WORKOUT_HOUR);
         if (dt < 0) dt += WEEK_H;
-        v += load[m].eff * 2 ** (-dt / hl) * wrap;
+        v += sets * 2 ** (-dt / hl) * wrap;
       });
       return v;
     }
@@ -265,7 +275,7 @@
   // before = the figures show fatigue going into the session instead of after it
   // edit = the program can be changed on the page; peek = an exercise of the library that is pointed
   // at in the list of ones to add; ask = the step that waits for a yes; who = the person's details are open
-  const state = { program: PROGRAMS[0]?.id, tab: 'week', muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false, edit: false, peek: null, ask: null, who: false };
+  const state = { program: PROGRAMS[0]?.id, tab: 'week', muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false, edit: false, peek: null, ask: null, who: false, part: null, hoverPart: null };
   let P, A;
   const isWeek = () => state.tab === 'week';
   const hasSession = () => !isWeek() && !!P.days[state.tab];
@@ -274,12 +284,53 @@
   // week view). Day: its fatigue as a share of a full session. Week: its sets, reaching a warm red at
   // the goal and the full red at the upper limit. Past the limit it takes the "over" colour.
   const weekTone = eff => (eff < WEEK_MIN ? GOAL_TONE * eff / WEEK_MIN : GOAL_TONE + (1 - GOAL_TONE) * Math.min(1, (eff - WEEK_MIN) / (WEEK_MAX - WEEK_MIN)));
+  // A muscle may have parts (MUSCLES[m].parts), which the figures can show one by one. A part has
+  // sets and nothing else: an exercise's sets for the muscle, times the share of them that reaches
+  // the part (EXERCISES[id].parts, all of it where the exercise does not say). Fatigue, goals and
+  // the rest of the page stay with the whole muscle.
+  const partsOf = m => (m && MUSCLES[m].parts) || null;
+  const partShare = (id, m, p) => EXERCISES[id].parts?.[m]?.[p] ?? 1;
+  const partDay = (m, p, d) => A.day[d][m].items.reduce((a, it) => a + it.sets * it.w * partShare(it.id, m, p), 0);
+  const partWeek = (m, p) => DAYS.reduce((a, _, d) => a + partDay(m, p, d), 0);
+  const opened = (m, p) => !!p && m === state.muscle;   // this shape is a part of the selected muscle: such a muscle is shown in its parts
+  // What is pointed at stands out and the rest of the body fades. In the selected muscle a part is
+  // pointed at, not the muscle: its other parts then fade too, though less than the rest.
+  const hovOf = el => !!state.hoverMuscle && el.dataset.m === state.hoverMuscle && (!state.hoverPart || el.dataset.p === state.hoverPart);
+  const nearOf = el => !!state.hoverPart && el.dataset.m === state.hoverMuscle && el.dataset.p !== state.hoverPart;
+  // A part's fatigue at a day's session, as a share of a full session: what the muscle's would be
+  // if every exercise gave the muscle what it gives this part. It is for the figures only;
+  // everything that is worked out from fatigue uses the whole muscle's.
+  function partFat(m, p, d) {
+    const total = A.at(m, d * 24 + WORKOUT_HOUR, day => partDay(m, p, day)) / SESSION_CAP;
+    return { total, carry: total - partDay(m, p, d) / SESSION_CAP };
+  }
+  // a part's tone on the figures: its sets in the week, or its fatigue on the day that is shown, on the scales the muscles use
+  function partTone(m, p, view) {
+    const eff = partWeek(m, p);
+    if (!eff) return isWeek() ? `url(#none-${view})` : REST;
+    if (isWeek()) return eff > WEEK_MAX ? OVER : ramp(weekTone(eff));
+    const v = partFat(m, p, state.tab)[showBefore() ? 'carry' : 'total'];
+    return v > 1 ? OVER : fatRamp(v);
+  }
+  // The colour of a share of a set, in the exercise that is shown. The steps of a muscle have their
+  // colours: primary for a full set, then strong secondary and secondary. A part can get a share
+  // between two steps, or less than the smallest; its colour is then so far between the two
+  // colours, or between "not used" and secondary.
+  const ROLE_STOPS = [[0, REST], [SHARES[0] ?? 0.5, SECOND], ...(SHARES.length > 1 ? [[SHARES[SHARES.length - 1], STRONG]] : []), [1, PRIMARY]];
+  function roleTint(w) {
+    if (!(w > 0)) return REST;
+    if (w >= 1) return PRIMARY;
+    const k = ROLE_STOPS.findIndex(([at]) => w < at), [a, ca] = ROLE_STOPS[k - 1], [b, cb] = ROLE_STOPS[k], t = (w - a) / (b - a);
+    return t <= 0 ? ca : `rgb(${rgb(ca).map((c, n) => Math.round(c + (rgb(cb)[n] - c) * t)).join(', ')})`;
+  }
+  // what an exercise gives every muscle it works, and every part of those that have parts
+  const sharesOf = id => Object.entries(EXERCISES[id].muscles).flatMap(([m, w]) => (partsOf(m) ? Object.keys(partsOf(m)).map(p => w * partShare(id, m, p)) : [w]));
   function loadTone(m, view) {
     const eff = A.week[m].eff;
     if (!eff) return isWeek() ? `url(#none-${view})` : REST;
     if (isWeek()) return eff > WEEK_MAX ? OVER : ramp(weekTone(eff));
     const v = A.fat[state.tab][m][showBefore() ? 'carry' : 'total'] / SESSION_CAP;
-    return v > 1 ? OVER : ramp(v);
+    return v > 1 ? OVER : fatRamp(v);
   }
   const activeEx = () => state.hoverEx || state.pinEx;
   const exOf = ref => P.days[ref.d].exercises[ref.i];
@@ -303,24 +354,123 @@
       `<pattern id="none-${view}" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
       `<rect width="3.4" height="3.4" fill="${REST}"/><rect width="1.25" height="3.4" fill="${NONE}"/></pattern></defs>`) +
       `<path class="b-base" d="${sil}"/><path class="b-rest" d="${other}"/>` +
-      shapes.map(s => `<path class="rm" data-m="${s.m}" d="${s.d}"/>`).join('') +
+      shapes.map(s => `<path class="rm" data-m="${s.m}"${s.p ? ` data-p="${s.p}"` : ''} d="${s.d}"/>`).join('') +
       `<image class="b-shade" href="img/body-${view}.webp" width="${BODY.W}" height="${BODY.H}" clip-path="url(#clip-${view})"/>` +
       `<path class="b-line" d="${detail}${bone}"/><path class="b-sil" d="${sil}"/>` +
-      (mini ? '' : shapes.map(s => `<path class="bm" data-m="${s.m}" d="${s.d}"/>`).join(''));
+      (mini ? '' : shapes.map(s => `<path class="bm" data-m="${s.m}"${s.p ? ` data-p="${s.p}"` : ''} d="${s.d}"/>`).join('') +
+        BODY.views[view].outlines.filter(o => MUSCLES[o.m]).map(o => `<path class="bo" data-m="${o.m}"${o.p ? ` data-p="${o.p}"` : ''} d="${o.d}"/>`).join('') +
+        `<g class="b-notes"></g>`);
   }
 
   function paintBody() {
     const id = shown(), hl = id ? EXERCISES[id].muscles : null;
     document.querySelectorAll('.rm').forEach(p => {
       const m = p.dataset.m, role = hl ? roleOf(hl[m]) : 0;   // in the exercise shown: 1 = primary, 2 = secondary, 3 = strong secondary
-      p.style.fill = hl ? [REST, PRIMARY, SECOND, STRONG][role] : loadTone(m, p.ownerSVGElement.id.slice(5));
-      p.classList.toggle('hov', m === state.hoverMuscle);
+      const view = p.ownerSVGElement.id.slice(5);
+      // a part of a muscle has the colour of what the exercise gives that part, which may be less than it gives the muscle
+      p.style.fill = hl ? (role ? roleTint(hl[m] * (p.dataset.p ? partShare(id, m, p.dataset.p) : 1)) : REST)
+        : p.dataset.p ? partTone(m, p.dataset.p, view) : loadTone(m, view);   // a muscle that has parts is always shown part by part
+      p.classList.toggle('hov', hovOf(p)); p.classList.toggle('near', nearOf(p));
     });
-    document.querySelectorAll('.bm').forEach(p => {
-      p.classList.toggle('sel', p.dataset.m === state.muscle);
-      p.classList.toggle('hov', p.dataset.m === state.hoverMuscle);
-    });
+    document.querySelectorAll('.bm').forEach(p => p.classList.toggle('hov', hovOf(p)));
+    // What is selected has one line round it: the muscle as a whole, or the part that is chosen.
+    document.querySelectorAll('.bo').forEach(p => p.classList.toggle('sel', p.dataset.m === state.muscle && (state.part ? p.dataset.p === state.part : !p.dataset.p)));
+    // The exercise shown has a note beside the body for every muscle it works: what the exercise
+    // gives it. A muscle that has parts has a note for each part, so the note says how the exercise
+    // reaches them. Each note is on the figure that shows more of the muscle.
+    const held = !state.peek && activeEx() ? exOf(activeEx()) : null, notes = { front: [], back: [] };
+    if (hl) for (const [m, wgt] of Object.entries(hl)) {
+      if (!MUSCLES[m]) continue;
+      const says = share => (held ? `+${fmt(held.sets * wgt * share)} ${fmt(held.sets * wgt * share) === '1' ? 'set' : 'sets'}` : cap(ROLE[roleOf(wgt)]));   // an exercise of the library that is not in the day has no sets yet
+      const where = key => VIEWS.map(v => [v, NOTES[v].spots[key]?.area || 0]).sort((a, b) => b[1] - a[1])[0];
+      const parts = Object.keys(partsOf(m) || {}).filter(p => where(`${m}|${p}`)[1] >= 15);
+      if (parts.length) for (const p of parts) notes[where(`${m}|${p}`)[0]].push({ key: `${m}|${p}`, name: MUSCLES[m].parts[p], info: says(partShare(id, m, p)) });
+      else if (where(m)[1]) notes[where(m)[0]].push({ key: m, name: MUSCLES[m].name, info: says(1) });
+    }
+    VIEWS.forEach(v => drawNotes($('body-' + v), v, notes[v]));
     showDock();
+  }
+
+  // ---- notes beside the figures ----
+  // Nothing is written on a muscle. A note stands just outside the body, level with its muscle
+  // where there is room, and a fine line runs to it from the middle of the muscle, away from the
+  // body's centre line: to the left on the front figure, to the right on the back one, the two
+  // sides that have room beside them.
+  // NOTES holds what that needs, worked out once from the outlines: for every muscle and part the
+  // middle of its largest shape on either side and how much of it a view shows, and the body's
+  // outer edge on either side, line by line.
+  const NOTES = (() => {
+    const polys = d => (d.match(/M[^z]*z/g) || []).map(seg => { const n = seg.match(/-?\d*\.?\d+/g).map(Number), pts = [[n[0], n[1]]]; for (let i = 2; i + 1 < n.length; i += 2) pts.push([pts[pts.length - 1][0] + n[i], pts[pts.length - 1][1] + n[i + 1]]); return pts; });
+    const middle = pts => { let a = 0, x = 0, y = 0; pts.forEach(([x0, y0], i) => { const [x1, y1] = pts[(i + 1) % pts.length], k = x0 * y1 - x1 * y0; a += k; x += (x0 + x1) * k; y += (y0 + y1) * k; }); return { a: Math.abs(a / 2), x: x / (3 * a), y: y / (3 * a) }; };
+    const out = {};
+    for (const view of VIEWS) {
+      const v = BODY.views[view], spots = {};
+      for (const s of v.shapes) {
+        const big = polys(s.d).map(middle).sort((a, b) => b.a - a.a)[0];
+        if (!big || !(big.a > 0)) continue;
+        for (const key of [s.m, ...(s.p ? [`${s.m}|${s.p}`] : [])]) {
+          const spot = spots[key] ||= { area: 0 }, side = big.x < BODY.W / 2 ? 'left' : 'right';
+          spot.area += big.a;
+          if (!spot[side] || big.a > spot[side].a) spot[side] = big;
+        }
+      }
+      const L = new Array(BODY.H + 1).fill(Infinity), R = new Array(BODY.H + 1).fill(-Infinity);
+      for (const pts of polys(v.sil)) pts.forEach(([x0, y0], i) => {
+        const [x1, y1] = pts[(i + 1) % pts.length];
+        for (let y = Math.max(0, Math.ceil(Math.min(y0, y1))); y <= Math.min(BODY.H, Math.floor(Math.max(y0, y1))); y++) {
+          const x = y1 === y0 ? x0 : x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+          L[y] = Math.min(L[y], x); R[y] = Math.max(R[y], x);
+        }
+      });
+      out[view] = { spots, L, R };
+    }
+    return out;
+  })();
+  const NOTE_FONT = ['500 11.5px Outfit, sans-serif', '400 11px Outfit, sans-serif'], VB = { x: 14, w: 174 };   // the figures' view box (see buildBody)
+  let noteInk = null;
+  function drawNotes(svg, view, notes) {
+    const g = svg?.querySelector('.b-notes');
+    if (!g) return;
+    const box = svg.getBoundingClientRect();
+    if (!notes.length || !box.width) return void (g.innerHTML = '');
+    const k = VB.w / box.width, left = view === 'front', side = left ? 'left' : 'right', { spots, L, R } = NOTES[view];   // k: units of the figure per pixel
+    // How far a note may reach past the figure: up to 110 px, and not into the words of the column beside it or off the page.
+    const beside = $('hero').querySelector('.panel').getBoundingClientRect();
+    const room = Math.max(0, Math.min(110, left ? box.left - 10 : (beside.left > box.right - 4 ? beside.left - 2 : innerWidth - 10) - box.right));
+    const bound = left ? VB.x - room * k : VB.x + VB.w + room * k;
+    noteInk ||= document.createElement('canvas').getContext('2d');
+    const wide = (t, f) => { noteInk.font = f; return noteInk.measureText(t).width * k; };
+    const line = 13.5 * k, high = 2 * line, gap = 3 * k, pad = 5 * k;
+    const edge = (y0, y1) => { let e = left ? Infinity : -Infinity; for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(BODY.H, Math.ceil(y1)); y++) e = left ? Math.min(e, L[y]) : Math.max(e, R[y]); return e; };
+    const fits = (yc, w) => { const y0 = yc - high / 2, y1 = yc + high / 2, e = edge(y0, y1); if (y0 < 6 || y1 > BODY.H - 4 || !isFinite(e)) return null; const x = left ? e - pad : e + pad; return (left ? x - w < bound : x + w > bound) ? null : x; };   // the note's edge towards the body, where it has room at that height
+    const list = notes.map(n => ({ ...n, spot: spots[n.key]?.[side] || spots[n.key]?.left || spots[n.key]?.right })).filter(n => n.spot).sort((a, b) => a.spot.y - b.spot.y)
+      .map(n => ({ ...n, w: Math.max(wide(n.name, NOTE_FONT[0]), wide(n.info, NOTE_FONT[1])) + 2 * k }));
+    // The notes keep the order of their muscles from top to bottom, so their lines do not cross.
+    // Each wants to be level with its muscle; notes that would run into each other share the
+    // room evenly round their muscles, and one that has no room beside the body at its height
+    // moves to the nearest height where it has, up or down, without passing the note above it.
+    const each = high + gap, groups = [];
+    for (const n of list) {
+      groups.push({ from: n.spot.y, n: [n] });
+      for (let g2 = groups[groups.length - 1], g1 = groups[groups.length - 2]; g1 && g1.from + g1.n.length * each > g2.from; g2 = g1, g1 = groups[groups.length - 2]) {
+        g1.n.push(...g2.n); groups.pop();
+        g1.from = g1.n.reduce((a, x, i) => a + x.spot.y - i * each, 0) / g1.n.length;
+      }
+    }
+    let low = -Infinity, html = '';
+    for (const grp of groups) grp.n.forEach((n, i) => {
+      const least = Math.max(low + each, 6 + high / 2), want = Math.max(grp.from + i * each, least);
+      let yc = want, x = fits(yc, n.w);
+      for (let off = 2; x == null && off < BODY.H; off += 2) for (const y of [want + off, want - off]) if (x == null && y >= least) { x = fits(y, n.w); if (x != null) yc = y; }
+      if (x == null) return;   // no room for it anywhere beside the body
+      low = yc;
+      const t = `x="${x.toFixed(1)}" text-anchor="${left ? 'end' : 'start'}" stroke-width="${(3.2 * k).toFixed(2)}"`;
+      html += `<path class="bn-line" stroke-width="${(0.9 * k).toFixed(2)}" d="M${n.spot.x.toFixed(1)} ${n.spot.y.toFixed(1)}L${(x + (left ? 1 : -1) * 2 * k).toFixed(1)} ${yc.toFixed(1)}"/>` +
+        `<circle class="bn-dot" cx="${n.spot.x.toFixed(1)}" cy="${n.spot.y.toFixed(1)}" r="${(1.8 * k).toFixed(2)}"/>` +
+        `<text class="bn-name" ${t} y="${(yc - 0.22 * line).toFixed(1)}" font-size="${(11.5 * k).toFixed(2)}">${esc(n.name)}</text>` +
+        `<text class="bn-info" ${t} y="${(yc + 0.74 * line).toFixed(1)}" font-size="${(11 * k).toFixed(2)}">${esc(n.info)}</text>`;
+    });
+    g.innerHTML = html;
   }
 
   // On a phone the exercises are under the figures, so holding one would change figures that are out
@@ -341,22 +491,23 @@
     if (ref) {
       // the key for the exercise shown; its swatches are drawn by the stylesheet
       const chip = (k, t) => `<li><i class="lg-chip k${k}"></i>${t}</li>`;
+      const got = sharesOf(ref);   // the steps are named for what the figures show, parts of muscles among them
       el.innerHTML = `<div class="lg-head"><b>${EXERCISES[ref].name}</b><span class="lg-note">muscles it works</span></div>` +
         // the middle step is named only when the exercise has such a muscle
-        `<ul class="lg-roles">${chip(1, 'Primary')}${Object.values(EXERCISES[ref].muscles).some(w => roleOf(w) === 3) ? chip(3, 'Strong secondary') : ''}${chip(2, 'Secondary')}${chip(0, 'Not used')}</ul>`;
+        `<ul class="lg-roles">${chip(1, 'Primary')}${got.some(w => roleOf(w) === 3) ? chip(3, 'Strong secondary') : ''}${chip(2, 'Secondary')}${chip(0, 'Not used')}</ul>`;
       return;
     }
     const opt = (id, text) => { const on = state.before === (id === 'before'); return `<button data-when="${id}" aria-pressed="${on}"${on ? ' class="on"' : ''}>${text}</button>`; };
     const when = hasSession() ? `<span class="seg" role="group" aria-label="Moment shown">${opt('after', 'After session')}${opt('before', 'Before')}</span>` : '';
     // the strip: blush to red; in the week view it is drawn from the same rule as the figures, a
     // warm red at the goal and the full red at the upper limit
-    const steps = upTo => RAMP.map((c, n) => `${c} ${(n * upTo / (RAMP.length - 1)).toFixed(1)}%`);
+    const steps = upTo => RAMP.map((c, n) => `${c} ${(FAT_AT[n] * upTo).toFixed(1)}%`);   // the tones where the figures reach them
     const never = KEYS.some(m => !A.week[m].eff), goal = 100 * WEEK_MIN / WEEK_MAX;
     const weekStops = Array.from({ length: 21 }, (_, n) => `${ramp(weekTone(WEEK_MAX * n / 20))} ${n * 5}%`);
     const [title, stops, ticks, note, key] = week
       ? ['Sets per week', weekStops, [[0, '0'], [goal, fmt(WEEK_MIN)], [100, fmt(WEEK_MAX)]], `goal ${fmt(WEEK_MIN)}, full red at ${fmt(WEEK_MAX)}`,
          never ? '<li><i class="lg-chip hatch"></i>Not trained this week</li>' : '']
-      : ['Fatigue', steps(100), [[0, '0'], [50, '50'], [100, '100%']], when ? '% of a full session' : 'colour = % of a full session',
+      : ['Fatigue', steps(100), [[0, '0'], [20, '20'], [50, '50'], [100, '100%']], when ? '% of a full session' : 'colour = % of a full session',
          never ? '<li><i class="lg-chip k0"></i>Not trained in this program</li>' : ''];
     el.innerHTML = `<div class="lg-head"><b>${title}</b>${when}<span class="lg-note">${note}</span></div>` +
       `<div class="lg-scale"><i class="lg-ramp" style="background:linear-gradient(90deg, ${stops.join(', ')})"></i><i class="lg-over" style="background:${OVER}"></i>` +
@@ -824,9 +975,13 @@
       `<span>The average of your ${n} most trained muscles.</span><span>${L.step.says}: ${next}.</span>`;
   }
 
+  let volOpen = false;   // the chart of weekly sets also has the rows of the muscles' parts, or is folded to the muscles alone
+  try { volOpen = localStorage.getItem('wo-vol-parts') === 'open'; } catch {}
   function renderVolume() {
     // the starred muscles lead, as a group of their own; then the most sets
     const order = [...KEYS].sort((a, b) => stars.has(b) - stars.has(a) || A.week[b].eff - A.week[a].eff || MUSCLES[b].size - MUSCLES[a].size);
+    // Every muscle is always listed. A button under the chart opens the rows of the parts, under
+    // the muscles that have parts, and folds them away again; which it is, is kept in this browser.
     const lastStar = stars.size < KEYS.length ? order.filter(m => stars.has(m)).pop() : null;
     // the axis runs past the target and past the largest value, in steps that leave about five ticks
     const top = Math.max(WEEK_MAX * WEEK_SCALE, ...KEYS.map(m => A.week[m].eff)), step = [1, 2, 5, 10, 20, 50].find(s => top / s <= 6) || 100;
@@ -838,21 +993,32 @@
     if (low.length) take += ' ' + count(low, 'falls', 'fall', 'short');
     if (none.length) take += ' ' + count(none, 'gets', 'get', 'nothing');
 
-    const rows = order.map(m => {
-      const v = A.week[m];
+    // a bar of direct sets, then indirect ones, with what lies past the upper limit in the "over" colour
+    const barOf = (direct, eff) => {
       let bar = '';
       const add = (a, b, kind) => {
         if (b <= a) return;
         if (a < WEEK_MAX && b > WEEK_MAX) bar += `<i class="${kind}" style="width:${x(WEEK_MAX - a)}"></i><i class="ov" style="width:${x(b - WEEK_MAX)}"></i>`;
         else bar += `<i class="${a >= WEEK_MAX ? 'ov' : kind}" style="width:${x(b - a)}"></i>`;
       };
-      add(0, v.direct, 'd'); add(v.direct, v.eff, 'i');
-      const on = stars.has(m), left = carryOf(m);
-      return `<div class="v-row${m === state.muscle ? ' sel' : ''}${on ? ' starred' : ''}${m === lastStar ? ' v-last' : ''}" data-muscle="${m}"><span class="v-who">` +
+      add(0, direct, 'd'); add(direct, eff, 'i');
+      return bar;
+    };
+    const rows = order.map(m => {
+      const v = A.week[m], on = stars.has(m), left = carryOf(m), parts = volOpen ? Object.entries(partsOf(m) || {}) : [];
+      // Under a muscle that has parts: one row for each, set in from the muscle's, with the part's
+      // sets as one solid bar (direct and indirect are told apart in the muscle's own row). A part
+      // has no fatigue of its own, so that column stays empty.
+      const kids = parts.map(([p, name], n) => {
+        return `<div class="v-row v-part${m === state.muscle && p === state.part ? ' sel' : ''}${m === lastStar && n === parts.length - 1 ? ' v-last' : ''}" data-muscle="${m}" data-vpart="${p}">` +
+          `<span class="v-who"><button class="v-name">${name}</button></span><div class="v-bar">${barOf(partWeek(m, p), partWeek(m, p))}</div>` +
+          `<span class="v-val fig">${fmt(partWeek(m, p))}</span><span class="v-carry"></span></div>`;
+      }).join('');
+      return `<div class="v-row${m === state.muscle ? ' sel' : ''}${on ? ' starred' : ''}${m === lastStar && !parts.length ? ' v-last' : ''}" data-muscle="${m}"><span class="v-who">` +
         `<button class="v-star" data-star="${m}" aria-pressed="${on}" aria-label="${MUSCLES[m].name}: target for growth">${STAR}</button>` +
         `<button class="v-name">${MUSCLES[m].name}</button></span>` +
-        `<div class="v-bar">${bar}</div><span class="v-val fig">${fmt(v.eff)}</span>` +
-        `<span class="v-carry fig">${left == null ? '–' : `<i class="dot" style="background:${carryColour(left)}"></i>${pct(left)}`}</span></div>`;
+        `<div class="v-bar">${barOf(v.direct, v.eff)}</div><span class="v-val fig">${fmt(v.eff)}</span>` +
+        `<span class="v-carry fig">${left == null ? '–' : `<i class="dot" style="background:${carryColour(left)}"></i>${pct(left)}`}</span></div>` + kids;
     }).join('');
 
     $('volume').innerHTML = secHead('Weekly volume', take) + loadBlock() +
@@ -863,7 +1029,9 @@
       `<div class="vchart"><div class="v-row v-axis"><span></span><div class="v-ticks">${ticks.map(t => `<span style="left:${x(t)}">${t}</span>`).join('')}</div>` +
       `<span class="v-unit">sets</span><span class="v-unit" title="The fatigue the muscle carries into the sessions that train it, on average">avg fatigue</span></div>` +
       `<div class="v-rows"><div class="v-grid"><b style="left:${x(STEP_MARKS[1])};width:${x(STEP_MARKS[2] - STEP_MARKS[1])}"></b><b class="hi" style="left:${x(STEP_MARKS[2])};width:${x(STEP_MARKS[3] - STEP_MARKS[2])}"></b>` +
-      `<u style="left:${x(STEP_MARKS[0])}"></u>${ticks.map(t => `<i style="left:${x(t)}"></i>`).join('')}</div>${rows}</div></div>`;
+      `<u style="left:${x(STEP_MARKS[0])}"></u>${ticks.map(t => `<i style="left:${x(t)}"></i>`).join('')}</div>${rows}</div></div>` +
+      (KEYS.some(partsOf) ? `<p class="v-more"><button class="btn" data-vol aria-expanded="${volOpen}">${volOpen ? 'Hide muscle parts' : 'Show muscle parts'}` +
+        `<svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button></p>` : '');
   }
 
   function volTip(m) {
@@ -1164,19 +1332,37 @@
     const after = muscleWeek(m), waits = after.filter(a => a.ready != null).map(a => a.ready), late = after.some(a => a.ready == null);
     const again = late ? `Not ready before ${after.length - waits.length} of its ${after.length} ${plural(after.length, 'session', 'sessions')}`
       : Math.min(...waits) === Math.max(...waits) ? `Ready again ${Math.max(...waits)} h after a session` : `Ready again ${Math.min(...waits)}–${Math.max(...waits)} h after a session`;
-    const hits = items.map(it => `<li><span class="fig h-day">${DAYS[it.d]}</span><span class="h-name">${EXERCISES[it.id].name}<small>${fmt(it.sets)} sets as ${ROLE[roleOf(it.w)]} mover</small></span>` +
-      `<span class="n-bar"><i class="${it.w >= 1 ? '' : 'soft'}" style="width:${(it.sets * it.w / maxC * 100).toFixed(1)}%"></i></span><span class="fig h-val">+${fmt(it.sets * it.w)}</span></li>`).join('');
+    // With one of its parts chosen, the list is that part's: what each exercise gives it, which is
+    // less than it gives the muscle where the exercise reaches the part only partly.
+    const parts = partsOf(m), part = parts && state.part && parts[state.part] ? state.part : null, share = it => (part ? partShare(it.id, m, part) : 1);
+    // For a muscle with parts, a row has one bar per part, in the part's own colour (the one its
+    // row above the list has): what the exercise gives each of them. Pointing at a row shows the
+    // exercise on the figures, where a part it reaches less is paler.
+    const pkeys = parts ? Object.keys(parts) : [];
+    const bar = (it, p) => { const f = p ? partShare(it.id, m, p) : 1, n = pkeys.indexOf(p); return `<span class="n-bar${n > 0 ? ` p${n + 1}` : ''}"><i class="${it.w * f >= 1 ? '' : 'soft'}" style="width:${(it.sets * it.w * f / maxC * 100).toFixed(1)}%"></i></span>`; };
+    const hits = items.map(it => `<li data-hit="${it.d}:${it.i}"><span class="fig h-day">${DAYS[it.d]}</span><span class="h-name">${EXERCISES[it.id].name}<small>${fmt(it.sets)} sets as ${ROLE[roleOf(it.w)]} mover` +
+      `${share(it) < 1 ? `, ${share(it) >= 0.75 ? 'most' : share(it) >= 0.5 ? 'half' : 'little'} of it here` : ''}</small></span>` +
+      (part ? bar(it, part) : parts ? `<span class="n-bars" title="${attr(pkeys.map(p => `${parts[p]} +${fmt(it.sets * it.w * partShare(it.id, m, p))}`).join(', '))}">${pkeys.map(p => bar(it, p)).join('')}</span>` : bar(it, null)) +
+      `<span class="fig h-val">+${fmt(it.sets * it.w * share(it))}</span></li>`).join('');
+    // The muscle's parts: sets in the week for each, against the larger of them. Choosing one shows
+    // it on the figures and turns the list under it into that part's.
+    const pmax = parts ? Math.max(1e-9, ...Object.keys(parts).map(p => partWeek(m, p))) : 0;
+    const partRows = !parts ? '' : `<h3>Its parts<small>sets in the week</small></h3><ul class="p-list">` +
+      Object.entries(parts).map(([p, name], n) => `<li><button data-part="${p}" aria-pressed="${p === part}"${p === part ? ' class="on"' : ''}><span class="p-name">${name}</span>` +
+        `<span class="n-bar${n ? ` p${n + 1}` : ''}"><i style="width:${(partWeek(m, p) / pmax * 100).toFixed(1)}%"></i></span><span class="fig h-val">${fmt(partWeek(m, p))}</span></button></li>`).join('') + `</ul>` +
+      `<p class="hint p-hint">${part ? `Showing the ${parts[part].toLowerCase()}. <button data-part="all">Show the whole muscle</button>`
+        : `${TOUCH ? 'Tap' : 'Click'} a part, here or on the figure, for what trains it.`} The figures show each part's own fatigue; the goal and the chart are for the whole muscle.</p>`;
 
     el.innerHTML = `<header class="sec-head"><h2>${MUSCLES[m].name}<span class="status"><i class="dot ${cls}"></i>${label}</span></h2><button class="btn" data-close>Close</button></header>` +
       `<p class="take">${take}</p>` +
       `<div class="tiles">${tile(fmt(w.eff), 'sets per week', meter + gap)}${tile(w.days.length, plural(w.days.length, 'session', 'sessions'), w.days.map(d => DAYS[d]).join(', ') || 'none in this program')}` +
       `${tile(pk.v < FRESH ? '0%' : pct(pk.v), 'peak fatigue', pk.v < FRESH ? 'never loaded' : `${DAY_NAMES[pk.d]}, after the session`)}` +
-      `${tile(MUSCLES[m].recovery, 'hours to recover', `until about ${pct(RECOVERED_AT)} is left`)}</div>` +
+      `${tile(MUSCLES[m].recovery, 'hours to recover', `until about ${pct(RECOVERED_AT)} is left`)}</div>` + partRows +
       `<h3>Fatigue through the week` + (after.length ? `<span class="status"><i class="dot ${late ? 'low' : 'good'}"></i>${again}</span>` : '') + `</h3>` +
       `<p class="key"><span><i class="k-l1"></i>Recovering after a session</span><span><i class="k-l2"></i>Ready to train again, under ${pct(READY_LEVEL)}</span>` +
       (late ? `<span><i class="k-l3"></i>Trained again before it is ready</span>` : '') + (pk.v > 1 ? `<span><i class="k-o"></i>Above a full session</span>` : '') + `</p>` +
       `<div id="chart"></div>` +
-      `<h3>What hits it<small>${items.length} ${plural(items.length, 'exercise', 'exercises')}</small></h3>` +
+      `<h3>${part ? `What hits the ${parts[part].toLowerCase()}` : 'What hits it'}<small>${items.length} ${plural(items.length, 'exercise', 'exercises')}</small></h3>` +
       (items.length ? `<ul class="hits">${hits}</ul>` : `<p class="n-none">Nothing in this program trains it.</p>`);
     drawChart();
   }
@@ -1396,11 +1582,17 @@
       `<span>Week ${sets(w.eff)}: ${fmt(w.direct)} direct, ${fmt(w.indirect)} indirect</span><span>${weekStatus(w.eff)[1]}</span>`;
   }
 
+  function partTip(m, p) {
+    return `<b>${MUSCLES[m].parts[p]}</b><span>Part of the ${MUSCLES[m].name.toLowerCase()}</span>` +
+      (isWeek() ? '' : `<span>Fatigue ${pct(partFat(m, p, state.tab)[showBefore() ? 'carry' : 'total'])} ${showBefore() ? 'before' : 'after'} the session</span><span>${sets(partDay(m, p, state.tab))} on ${DAY_NAMES[state.tab]}</span>`) +
+      `<span>${sets(partWeek(m, p))} in the week</span>`;
+  }
+
   // ---- hover and selection ----
-  function setHoverMuscle(m) {
-    if (m === state.hoverMuscle) return;
-    state.hoverMuscle = m;
-    document.querySelectorAll('.bm, .rm').forEach(p => p.classList.toggle('hov', !!m && p.dataset.m === m));
+  function setHoverMuscle(m, part = null) {
+    if (m === state.hoverMuscle && part === state.hoverPart) return;
+    state.hoverMuscle = m; state.hoverPart = m ? part : null;
+    document.querySelectorAll('.bm, .rm').forEach(p => { p.classList.toggle('hov', hovOf(p)); p.classList.toggle('near', nearOf(p)); });
     $('stage').classList.toggle('hovering', !!m);
     document.querySelectorAll('[data-d][data-i]').forEach(el => {
       const hits = m && EXERCISES[P.days[el.dataset.d].exercises[el.dataset.i].id].muscles[m];
@@ -1417,8 +1609,14 @@
   // the figures can show fatigue going into the session instead of after it
   function showMoment() { renderSummary(); renderLegend(); paintBody(); }
 
+  // A selected muscle that has parts is shown in them at once: each part in the tone of its own
+  // sets, and pointed at on its own. Choosing one gives a closer look at it (choosing it again lets it go).
+  function selectPart(p) {
+    state.part = p === state.part ? null : p;
+    renderMuscle(); paintBody(); renderVolume(); hideTip();
+  }
   function select(m) {
-    state.muscle = m; renderMuscle(); paintBody(); renderVolume();
+    state.muscle = m; state.part = null; renderMuscle(); paintBody(); renderVolume();
     if (!m) return;
     // bring the sheet into view when it opens from further down the page, or sits below the figures
     const r = $('muscle').getBoundingClientRect();
@@ -1768,8 +1966,24 @@
     }
     if ((el = t.closest('[data-star]'))) return toggleStar(el.dataset.star);   // before the row it sits in, which opens the muscle
     if (t.closest('[data-close]')) return select(null);
-    if (t.classList.contains('bm')) return select(t.dataset.m === state.muscle ? null : t.dataset.m);
+    if ((el = t.closest('[data-part]'))) return selectPart(el.dataset.part === 'all' ? state.part : el.dataset.part);   // in the muscle's sheet: one of its parts, or the whole muscle again
+    if (t.classList.contains('bm')) {
+      const m = t.dataset.m;
+      if (m !== state.muscle) return select(m);
+      return partsOf(m) && t.dataset.p ? selectPart(t.dataset.p) : select(null);   // one of its parts; a muscle without parts is let go
+    }
     if (state.muscle && t.closest('.figs')) return select(null);   // a click beside the muscles lets go of the selected one
+    if ((el = t.closest('[data-vol]'))) {   // the chart of weekly sets: the rows of the muscles' parts, opened or folded away
+      volOpen = !volOpen;
+      try { localStorage.setItem('wo-vol-parts', volOpen ? 'open' : 'shut'); } catch {}
+      renderVolume();
+      return void $('volume').querySelector('[data-vol]')?.focus({ preventScroll: true });
+    }
+    if ((el = t.closest('[data-vpart]'))) {   // a part's row in the chart of weekly sets: its muscle is selected, and the part in it
+      const same = el.dataset.muscle === state.muscle && el.dataset.vpart === state.part;
+      if (el.dataset.muscle !== state.muscle) select(el.dataset.muscle);
+      return selectPart(same ? state.part : el.dataset.vpart);
+    }
     if ((el = t.closest('[data-muscle]'))) return select(el.dataset.muscle === state.muscle && !('note' in el.dataset) ? null : el.dataset.muscle);
     if ((el = t.closest('[data-d][data-i]'))) {
       const ref = { d: +el.dataset.d, i: +el.dataset.i };
@@ -1846,15 +2060,18 @@
   page.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch' || document.body.classList.contains('dragging')) return;
     const t = e.target, onBody = t.classList.contains('bm');
-    const m = onBody ? t.dataset.m : t.closest('[data-muscle]')?.dataset.muscle || null;
-    setHoverMuscle(m);
-    if (onBody || t.closest('.swarm [data-muscle]')) showTip(muscleTip(m), e);   // a muscle on the figures, or its bar in the day's readings
+    const prow = t.closest('.p-list [data-part]'), vrow = t.closest('[data-vpart]');   // a part in the muscle's sheet, or in the chart of weekly sets, is pointed at as on the figure
+    const m = onBody ? t.dataset.m : prow ? state.muscle : t.closest('[data-muscle]')?.dataset.muscle || null;
+    setHoverMuscle(m, prow ? prow.dataset.part : vrow ? vrow.dataset.vpart : onBody && opened(m, t.dataset.p) ? t.dataset.p : null);
+    if (onBody && opened(m, t.dataset.p)) showTip(partTip(m, t.dataset.p), e);   // a part of the muscle that is shown in parts
+    else if (onBody || t.closest('.swarm [data-muscle]')) showTip(muscleTip(m), e);   // a muscle on the figures, or its bar in the day's readings
     else if (t.closest('[data-star]')) showTip(starTip(m), e);
+    else if (vrow) showTip(partTip(m, vrow.dataset.vpart), e);
     else if (t.closest('.v-row[data-muscle]')) showTip(volTip(m), e);
     else if (t.closest('[data-load]')) showTip(loadTip(t.closest('[data-load]').dataset.load), e);
     else if (!t.closest('.chart')) hideTip();
-    const row = t.closest('[data-d][data-i]');
-    setHoverEx(row ? { d: +row.dataset.d, i: +row.dataset.i } : null);
+    const row = t.closest('[data-d][data-i]'), hit = t.closest('[data-hit]')?.dataset.hit.split(':');   // an exercise of the day, or one in the list of what hits a muscle
+    setHoverEx(row ? { d: +row.dataset.d, i: +row.dataset.i } : hit ? { d: +hit[0], i: +hit[1] } : null);
     // an exercise of the library that could be added: the figures show the muscles it works
     const peek = t.closest('[data-pick]')?.dataset.pick || null;
     if (peek !== state.peek) { state.peek = peek; renderLegend(); paintBody(); }
@@ -1862,7 +2079,7 @@
   page.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; setHoverMuscle(null); setHoverEx(null); hideTip(); if (state.peek) { state.peek = null; renderLegend(); paintBody(); } });
 
   let resizeTimer;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); }, 120); });
+  addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); paintBody(); }, 120); });
   // the charts mark now: they are drawn again every few minutes, unless a tag is showing on one
   setInterval(() => { if (tip.hidden && !document.hidden) { drawChart(); drawBody(); drawDayBody(); } }, 5 * 60 * 1000);
 

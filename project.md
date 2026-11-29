@@ -140,12 +140,43 @@ the charts follow every change at once.
 - A muscle the program never trains is told apart from one that is trained
   but rested, in both views.
 - Point at a muscle for its numbers; click it to open its detail.
+- **The selected muscle** has one line round its overall form, not one round
+  each of the shapes it is made of.
+- **Parts of a muscle:** eight muscles are shown in their parts. The mid /
+  lower chest as mid chest and lower chest, the triceps
+  as long head and lateral head, the biceps as biceps brachii and brachialis,
+  the glutes as gluteus maximus and gluteus medius, the mid / lower traps as
+  middle and lower part, the quads as rectus femoris and vasti, the calves as
+  gastrocnemius and soleus, and the forearms as brachioradialis, flexors and
+  extensors. On the figures each part always has the tone of its own fatigue
+  on a day, or of its own sets in the week view, so two parts of one muscle
+  can differ. Pointing and clicking are as for any muscle: pointing at the
+  muscle makes all of it stand out, and a click selects it. In the selected
+  muscle a part is pointed at: the rest of the body fades, and the muscle's
+  other parts fade too, though less. Clicking a part selects it, and the line
+  is then round that part. A muscle without parts is let go by a second
+  click, as before. A part's fatigue is for the figures only: goals, the
+  fatigue charts, the session's rating and the week's work stay with the
+  whole muscle.
 
 ### Exercises
 - The selected day's exercises: name, sets × reps, and the muscles worked,
   split into primary, strong secondary and secondary.
 - **Point at an exercise** and the figures show only the muscles it works,
-  the three levels told apart.
+  the three levels told apart. A muscle that has parts is shown part by part,
+  each in the colour of what the exercise gives that part: in a seated row the
+  middle traps are primary and the lower traps secondary. A part that gets
+  less than a secondary mover does is paler still.
+- **Notes beside the body:** for the exercise that is shown, every muscle it
+  works has a short note just outside the body, with a fine line to the
+  muscle: the muscle's name and the sets the exercise gives it. Nothing is
+  written on a muscle. A muscle that has parts has a note for each part, so the
+  notes say how the exercise reaches them. A note is on the figure that shows
+  more of its muscle, to the left of the front figure and to the right of the
+  back one, level with the muscle where there is room and at the nearest
+  height otherwise; notes keep the order of their muscles, so the lines do not
+  cross. An exercise of the library that is not in a day yet says the
+  muscle's role where the sets would be.
 - **Click an exercise** to hold that view; click again to release it. This also
   works from the keyboard.
 - **Sets, reps and rest belong to the exercise**, so they are the same on
@@ -177,6 +208,13 @@ exercises, and closes back to them.
   again.
 - Four figures: sets per week against the goal, sessions, peak fatigue and
   recovery time.
+- **Its parts:** for a muscle that has parts, the sets each part gets in the
+  week. Choosing a part shows it on the figures and turns the list of
+  exercises into that part's, with what each exercise gives it.
+- **What hits it, by part:** for a muscle that has parts, every exercise in
+  the list has one bar per part, in the part's own colour, so it shows which
+  part the exercise works more and which less. Pointing at an exercise there
+  shows it on the figures as pointing at it in a day's list does.
 - **Fatigue through the week:** the muscle's fatigue hour by hour, drawn as
   the body's is. The curve tells apart the hours the muscle is still
   recovering and the hours it is ready to be trained again, and marks a stretch
@@ -236,6 +274,12 @@ session's muscles will be.
   going into the sessions that train it, with a mark whose colour runs from
   green through yellow and orange to red as the figure rises. Pointing at the
   muscle gives the figure day by day.
+- When the parts are open, a muscle that has parts has a row for each part under its own, set in, with
+  the part's sets in the week as one solid bar, told apart from a muscle's bar. Pointing at such a row makes the part stand out
+  on the figures; clicking it selects the muscle and that part.
+- Every muscle is always listed. The rows of the parts are folded away at
+  first; a button under the chart opens them and folds them away again. The
+  choice is kept in the browser.
 - A muscle can be starred as a target for growth. Starred muscles are listed
   first, as a group of their own above the rest of the ranking, and are told
   apart from the others. The stars are kept in the browser and
@@ -375,6 +419,53 @@ The profile for the person's age sets the rest (`PROFILES`):
   ready, and red from 25%, the share that counts as not recovered. The 5% is
   a choice. An average can hide one day that is higher; the day-by-day figures
   show it.
+- **Parts of a muscle.** A part gets an exercise's sets for its muscle, times
+  the share of them that reaches the part: all, most (0.75), half or little
+  (0.25). An exercise that says nothing counts in full for every part, so the
+  parts of a muscle can add up to more than the muscle. A share says where an
+  exercise's work goes, not how much work there is.
+  - Triceps: a press counts half for the long head, as presses grow the
+    lateral head more and a triceps extension the long head more (Brandão
+    2020). Every extension counts in full for both heads. With the arm
+    overhead all heads grow more than with the arm at the side, the long head
+    no more so than the others (Maeo 2022), so a pushdown is not given less for
+    the long head.
+  - Glutes: hip extension is counted for the gluteus maximus and little for
+    the medius; moving the leg out to the side the other way round, with half
+    for the maximus, whose upper part helps there.
+  - Mid / lower traps: rows are counted for the middle part and half for the
+    lower (most for a bent-over row); a fly to the back and a face pull, most
+    for the lower. Pull-ups, pulldowns and a shrug with the arms held out count
+    equally for both.
+  - Biceps: a neutral or overhand grip is counted a little less for the biceps
+    brachii than for the brachialis.
+  - Quads: a lift that straightens hip and knee together (squat, leg press,
+    lunge, deadlift) counts a quarter for the rectus femoris, which crosses
+    the hip and hardly grows from such lifts while the vasti do (Kubo 2019,
+    Zabaleta-Korta 2021). A leg extension counts in full for both.
+  - Calves: a seated raise counts a quarter for the gastrocnemius, which is
+    slack with the knee bent, and in full for the soleus (Kinoshita 2023). A
+    standing raise counts in full for both.
+  - Forearms: holding a weight counts for the flexors and half for the
+    extensors, which keep the wrist still. The brachioradialis bends the
+    elbow: in full with the palm down or turned in, a little less with the
+    palm up, a quarter where the arm stays straight.
+  - Mid / lower chest: a flat press and a fly count in full for both. Dips
+    count a little less for the mid chest and an incline press half for the
+    lower chest, as the lower fibres pull the arm down and the angle of the
+    press moves the work along the chest (Lauver 2016, Chaves 2020). The model
+    has the chest below the collarbone part as one structure, so the line
+    between the two parts is drawn by hand, along the fibres from the armpit
+    to the breastbone.
+  - A part's fatigue is the muscle's own calculation run on the part's sets,
+    with the muscle's recovery time. It colours the figures and nothing else.
+  The triceps, quads and calves shares follow research. The others follow how
+  the muscles work and are judgements: the one for the biceps is weak, as
+  measurements find the biceps about as active with any grip, and the forearms
+  have no growth measured part by part at all. A hidden structure is counted
+  with its neighbour: the medial head of the triceps with the lateral, the
+  gluteus minimus with the medius, the vastus intermedius with the other
+  vasti.
 - **Session length.** Every set takes the set time and is followed by its
   exercise's rest, except the last set of the session. Warm-up is not counted.
 - **Supersets.** A round is one set of each of the two exercises. It lasts as
@@ -518,14 +609,53 @@ supplies the shading.
   BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy
   by Gauthier Kervyn, CC BY-SA 4.0.
 - Changes made: projected to two flat views, reduced to outlines, grouped into
-  the 19 muscle regions; hands and feet reduced to a silhouette; the abs are
+  the 19 muscle regions and, for eight of them, into parts; hands and feet reduced to a silhouette; the abs are
   divided at their three tendon bands; small patches of tendon inside a muscle
   are merged into it.
 
-To rebuild `body.js` and `img/`, for example after changing which structures make up a
-region, follow the steps at the top of `tools/body/bake.py`. It needs Blender
-and Python with numpy, scipy, scikit-image and Pillow. The model itself is not
-kept in this folder.
+### How the muscles are taken from the model
+
+The model has one object for every anatomical structure, 634 in all: each
+head of the triceps, each part of the trapezius, each bone. Two scripts in
+`tools/body/` turn it into the figures.
+
+1. **`bake.py`** runs in Blender. It renders the model from the front and
+   from the back with every object in its own flat colour, so a pixel says
+   which structure is in front at that place. It renders the same views with
+   the model's tissue colours, which tell muscle belly from tendon, and in
+   plain white under soft light, for the shading. Two extra passes hide what
+   covers the abs and the lower back.
+2. **`trace.py`** reads the colour of each pixel back into the name of its
+   structure. `REGIONS` in that file matches structure names to the page's 19
+   muscles; a structure that matches none is drawn as the rest of the body. The
+   visible area of every matched structure is traced as one outline and
+   written to `body.js`, with the shading images beside it in `img/`.
+
+A muscle is therefore several outlines, one per structure and side. For the
+line the page draws round a selected muscle, `trace.py` also writes one
+overall outline per muscle and per part: all of its structures taken together,
+with the seams and the narrow gaps between them closed. Having one outline per
+structure is what lets a muscle be shown in parts: `PARTS` in `trace.py` names, for the
+muscles that have parts, which structures make up which part, and each outline
+of such a muscle carries its part in `body.js`. A part should be visible in
+one of the two views, or it cannot be pointed at; a hidden structure is
+counted with its neighbour. Where the model has one structure for what the
+page shows as two parts, `CUTS` in `trace.py` divides it by a straight line:
+the mid / lower chest is the only such muscle.
+
+- **Where the model is.** The model (`ecorche.glb`, `ecorche.structures.json`,
+  from github.com/Charleeh/ecorche) is kept in `tools/body/model/`, and the
+  renders of the last run of `bake.py` in `tools/body/out/`. Neither is in the
+  repository; on another computer, fetch the model and run `bake.py` once.
+- **To change which structures make up a muscle or a part**, edit `REGIONS` or
+  `PARTS` and trace again from the kept renders, without Blender:
+  `python3 trace.py out model/ecorche.structures.json ../../body.js` in
+  `tools/body/`. This gives the same `body.js` as before for everything that
+  was not changed. It needs Python with numpy, scipy, scikit-image and Pillow.
+- **To render again**, for another pose or another model, follow the steps at
+  the top of `bake.py`. That needs Blender.
+- **To see what the model has for a muscle**, look for its name in
+  `tools/body/out/objects.json`, which lists every object by name.
 
 ## Not built yet
 

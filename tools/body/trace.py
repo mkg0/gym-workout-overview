@@ -5,7 +5,18 @@
 # img/ next to body.js. Needs numpy, scipy, scikit-image and Pillow.
 #   python3 trace.py outdir ecorche.structures.json ../../body.js
 #
-# To change which structures make up a muscle, edit REGIONS below.
+# To change which structures make up a muscle, edit REGIONS below. To change which muscles are
+# shown in parts on the page, and which structures make up a part, edit PARTS under it.
+#
+# How a muscle gets its outline: the model has one object per anatomical structure (each head of
+# the triceps, each part of the trapezius, and so on, 634 in all). bake.py renders the model with
+# every object in its own flat colour, so a pixel says which structure is in front there.
+# This script reads that colour back into the structure's name, keeps the structures that REGIONS
+# matches to one of the page's muscles, and traces the visible area of each as one outline. A
+# muscle is therefore several outlines, one per structure and side, and a part is some of them.
+# The renders of the last run are kept in out/ and the model in model/ (neither is in git), so
+# the outlines can be traced again without Blender:
+#   python3 trace.py out model/ecorche.structures.json ../../body.js
 import sys, json, re, os
 import numpy as np
 from PIL import Image
@@ -42,6 +53,50 @@ REGIONS = [
     ('adductors', r'adductor (longus|brevis|magnus|minimus)|gracilis|pectineus'),
     ('calves', r'gastrocnemius|soleus'),
 ]
+# The muscles the page can show in parts: (muscle, part, pattern on the structure names). A
+# structure of such a muscle that no pattern names goes to the muscle's first part. A part should
+# be visible in one of the two views, or it cannot be pointed at: the medial head of the triceps,
+# the gluteus minimus and the vastus intermedius lie almost wholly under their neighbours, so they
+# are counted with them.
+PARTS = [
+    ('triceps', 'long', r'long head of .*triceps brachii'),
+    ('triceps', 'lateral', r'(lateral|medial) head of .*triceps brachii'),
+    ('biceps', 'heads', r'biceps brachii|coracobrachialis'),
+    ('biceps', 'brachialis', r'brachialis'),
+    ('glutes', 'max', r'gluteus maximus'),
+    ('glutes', 'med', r'gluteus (medius|minimus)'),
+    ('traps_mid', 'middle', r'transverse part of .*trapezius'),
+    ('traps_mid', 'lower', r'ascending part of .*trapezius'),
+    ('chest_lower', 'mid', r'sternocostal part of .*pectoralis major'),
+    ('chest_lower', 'lower', r'abdominal part of .*pectoralis major'),
+    ('quads', 'vasti', r'vastus'),
+    ('quads', 'rectus', r'rectus femoris'),
+    ('calves', 'gastroc', r'gastrocnemius'),
+    ('calves', 'soleus', r'soleus'),
+    ('forearms', 'flexors', r'flexor|palmaris longus|pronator teres'),
+    ('forearms', 'brachioradialis', r'brachioradialis'),
+    ('forearms', 'extensors', r'extensor|abductor pollicis longus|anconeus'),   # the anconeus lies with them on the back of the arm
+]
+# A structure the model has as one, divided between two parts by a straight line: (muscle, pattern
+# on the structure names, the line as x0, y0, x1, y1 in figure units on the image-left half, the
+# part below the line). What is above keeps the part that PARTS gives the structure. The chest
+# below the collarbone part is one structure but for a sliver at its lower edge, so its lower
+# two fifths are cut off along the fibres, from the armpit to the breastbone.
+CUTS = [
+    ('chest_lower', r'sternocostal part of .*pectoralis major', (56.0, 103.5, 100.0, 114.0), 'lower'),
+]
+def cut_parts(key, name, mask, pk):
+    for k, rx, (x0, y0, x1, y1), below in CUTS:
+        if k == key and re.search(rx, name, re.I):
+            ys, xs = np.mgrid[:mask.shape[0], :mask.shape[1]]
+            x = (xs + 0.5) / PX
+            x = np.where(x > CX, 2 * CX - x, x)
+            under = (ys + 0.5) / PX > y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+            return [(mask & ~under, pk), (mask & under, below)]
+    return [(mask, pk)]
+def part_of(key, name):
+    mine = [(p, rx) for k, p, rx in PARTS if k == key]
+    return next((p for p, rx in mine if re.search(rx, name, re.I)), mine[0][0] if mine else None)
 def region_of(name):
     for key, rx in REGIONS:
         if re.search(rx, name, re.I): return key
@@ -56,6 +111,7 @@ MIN_WIDTH = 0.4                                  # thinner slivers (area / outli
 POCKET = 100                                     # enclosed gaps in a muscle group up to this area are filled
 OPENING = {'abs': 12}                            # extra rounding per muscle key (pixels)
 SHADE = 0.85                                     # strength of the shading layer (0 = none, 1 = as rendered)
+JOIN = 7                                         # gaps up to about twice this many pixels are bridged in a muscle's overall outline
 
 def load(name, view):
     a = np.asarray(Image.open(f'{bake}/{name}-{view}-id.png').convert('RGBA')).astype(int)
@@ -169,7 +225,7 @@ for view in ('front', 'back'):
     body = idx >= 0
     zone = plain_zones(idx)
     shapes, other, detail = [], [], []
-    counts = {}
+    counts, whole = {}, {}   # whole: the pixels of a muscle, and of each of its parts, on one side, for its overall outline
     for i in np.unique(idx[body]):
         own = idx == i
         key = KEY[i]
@@ -180,26 +236,41 @@ for view in ('front', 'back'):
             side = split_sides(part)
             if not side: continue
             region = key if is_muscle else None
-            polys = trace(part, (8 if region == 'lower_back' else MIN_REGION) if region else MIN_DETAIL)
-            if not polys: continue
-            (shapes if region else other if is_muscle else detail).append((region, side, polys))
-            if region: counts[region] = counts.get(region, 0) + 1
+            pk = part_of(region, NAMES[i]) if region else None
+            for piece, pk in (cut_parts(region, NAMES[i], part, pk) if region else [(part, pk)]):
+                polys = trace(piece, (8 if region == 'lower_back' else MIN_REGION) if region else MIN_DETAIL)
+                if not polys: continue
+                (shapes if region else other if is_muscle else detail).append((region, side, polys, pk))
+                if region:
+                    counts[region] = counts.get(region, 0) + 1
+                    for k in {(region, None, side), (region, pk, side)}: whole[k] = whole.get(k, False) | piece
+    # The overall outline of a muscle, and of each part: one line round all of its structures, with
+    # the seams and the narrow gaps between them closed. The page draws it round what is selected.
+    outlines = []
+    for (key, pk, side), mask in sorted(whole.items(), key=lambda kv: (kv[0][0], kv[0][1] or '', kv[0][2])):
+        rows, cols = np.where(mask.any(1))[0], np.where(mask.any(0))[0]
+        sl = np.s_[max(rows[0] - 3 * JOIN, 0):rows[-1] + 3 * JOIN + 1, max(cols[0] - 3 * JOIN, 0):cols[-1] + 3 * JOIN + 1]
+        joined = np.zeros_like(mask); joined[sl] = ndi.binary_closing(mask[sl], DISK(JOIN))
+        polys = trace(joined & ~zone, MIN_REGION, hole_area=1e9)
+        if polys: outlines.append((key, side, polys, pk))
     hard = body & HARD[np.maximum(idx, 0)] & ~zone
     bone = trace(hard, MIN_DETAIL)
     sil = trace(ndi.binary_closing(body, iterations=3), 50, hole_area=6)
-    views[view] = dict(shapes=shapes, other=other, detail=detail, bone=bone, sil=sil)
+    views[view] = dict(shapes=shapes, other=other, detail=detail, bone=bone, sil=sil, outlines=outlines)
     missing = [k for k, _ in REGIONS if k not in counts]
     print(view, 'regions', counts, '| not visible:', missing, '| other muscles', len(other), 'tendons', len(detail), 'bone outlines', len(bone))
 
 def js_list(items):
     return '[\n' + ',\n'.join(items) + '\n  ]'
 def view_js(v):
-    m = [f"    ['{k}', {1 if s == 'half' else 0}, '{encode(p)}']" for k, s, p in sorted(v['shapes'], key=lambda s: s[0])]
-    part = lambda name, side: encode([p for _, s, ps in v[name] if s == side for p in ps])
+    item = lambda k, s, p, pt: f"    ['{k}', {1 if s == 'half' else 0}, '{encode(p)}'" + (f", '{pt}']" if pt else ']')
+    m = [item(*x) for x in sorted(v['shapes'], key=lambda s: s[0])]
+    o = [item(*x) for x in v['outlines']]
+    part = lambda name, side: encode([p for _, s, ps, _ in v[name] if s == side for p in ps])
     return (f"{{\n    sil: '{encode(v['sil'])}',\n    bone: '{encode(v['bone'])}',\n"
             f"    otherHalf: '{part('other', 'half')}',\n    otherWhole: '{part('other', 'whole')}',\n"
             f"    detailHalf: '{part('detail', 'half')}',\n    detailWhole: '{part('detail', 'whole')}',\n"
-            f"    muscles: {js_list(m)},\n  }}")
+            f"    muscles: {js_list(m)},\n    outlines: {js_list(o)},\n  }}")
 
 TEMPLATE = open(__file__.replace('trace.py', 'body.template.js')).read()
 js = TEMPLATE.replace('/*FRONT*/', view_js(views['front'])).replace('/*BACK*/', view_js(views['back']))

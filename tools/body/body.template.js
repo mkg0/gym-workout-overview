@@ -9,7 +9,10 @@
 // Gauthier Kervyn, CC BY-SA 4.0.
 //
 // Path data is stored in tenths of a unit, as "M x y l dx dy ... z". Shapes flagged 1 lie on the
-// image-left half and are mirrored for the other side.
+// image-left half and are mirrored for the other side. A shape of a muscle that the page can show
+// in parts names its part last. "muscles" has one shape per structure of the model, so a muscle is
+// several shapes; "outlines" has the overall outline of each muscle, and of each part, as one line
+// round all of its shapes.
 window.WO_BODY = (() => {
   const W = 200, H = 445;
 
@@ -26,7 +29,8 @@ window.WO_BODY = (() => {
     bone: units(v.bone),
     other: units(v.otherWhole + v.otherHalf + mirror(v.otherHalf)),       // muscles that are not tracked
     detail: units(v.detailWhole + v.detailHalf + mirror(v.detailHalf)),    // tendons
-    shapes: v.muscles.flatMap(([m, half, d]) => (half ? [d, mirror(d)] : [d]).map(p => ({ m, d: units(p) }))),
+    shapes: v.muscles.flatMap(([m, half, d, part]) => (half ? [d, mirror(d)] : [d]).map(p => ({ m, d: units(p), ...(part ? { p: part } : {}) }))),
+    outlines: v.outlines.flatMap(([m, half, d, part]) => (half ? [d, mirror(d)] : [d]).map(p => ({ m, d: units(p), ...(part ? { p: part } : {}) }))),
   });
 
   return { W, H, views: { front: build(FRONT), back: build(BACK) } };
