@@ -1,0 +1,32 @@
+project.md
+  s_582633e3788e49::t_9eaa859873d875 38,145,148,166-168
+  s_582633e3788e49::t_5adcd96ddf21db 129,608
+data.js
+  s_582633e3788e49::t_9eaa859873d875 39,55-60,102-103,108,111-114,117-122,147
+  s_582633e3788e49::t_716e3fc23bb5e4 40
+app.js
+  s_582633e3788e49::t_716e3fc23bb5e4 387,1343
+tools/body/trace.py
+  s_582633e3788e49::t_5adcd96ddf21db 32
+  s_582633e3788e49::t_9eaa859873d875 40
+  s_582633e3788e49::t_716e3fc23bb5e4 41
+body.js
+  s_582633e3788e49::t_5adcd96ddf21db 61,143,170
+  s_582633e3788e49::t_5d8caa29403224 108,142,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3b20bff048ee556ab199438267c0660c85a232c9",
+  "prompts": {},
+  "sessions": {
+    "s_582633e3788e49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc0b4cc2-a5b3-4082-baa2-c4888f997b35",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
