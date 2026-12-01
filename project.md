@@ -35,7 +35,7 @@ should be left out.
 - **Extremes must be obvious.** Overtrained and untrained muscles stand out on
   the figures and are also listed in words.
 - **Detail where it counts.** Muscle groups are split where training differs:
-  three delt heads, upper and lower chest, upper and mid/lower traps, lower back
+  three delt heads, upper and lower chest, upper, mid and lower traps, lower back
   separate from lats, adductors separate from quads.
 - **Say what the data shows.** Each analysis section opens with a sentence
   stating its finding, so the charts do not have to be decoded first.
@@ -126,7 +126,7 @@ the charts follow every change at once.
 - A scale explaining how fatigue is shown on the figures.
 
 ### Body figures
-- Front and back figures with 19 muscle regions, traced from a real anatomical
+- Front and back figures with 20 muscle regions, traced from a real anatomical
   model.
 - **Day view:** each muscle shows its fatigue right after that day's workout,
   as a share of a full session's load.
@@ -142,11 +142,10 @@ the charts follow every change at once.
 - Point at a muscle for its numbers; click it to open its detail.
 - **The selected muscle** has one line round its overall form, not one round
   each of the shapes it is made of.
-- **Parts of a muscle:** eight muscles are shown in their parts. The mid /
+- **Parts of a muscle:** seven muscles are shown in their parts. The mid /
   lower chest as mid chest and lower chest, the triceps
   as long head and lateral head, the biceps as biceps brachii and brachialis,
-  the glutes as gluteus maximus and gluteus medius, the mid / lower traps as
-  middle and lower part, the quads as rectus femoris and vasti, the calves as
+  the glutes as gluteus maximus and gluteus medius, the quads as rectus femoris and vasti, the calves as
   gastrocnemius and soleus, and the forearms as brachioradialis, flexors and
   extensors. On the figures each part always has the tone of its own fatigue
   on a day, or of its own sets in the week view, so two parts of one muscle
@@ -164,9 +163,9 @@ the charts follow every change at once.
   split into primary, strong secondary and secondary.
 - **Point at an exercise** and the figures show only the muscles it works,
   the three levels told apart. A muscle that has parts is shown part by part,
-  each in the colour of what the exercise gives that part: in a seated row the
-  middle traps are primary and the lower traps secondary. A part that gets
-  less than a secondary mover does is paler still.
+  each in the colour of what the exercise gives that part: in a machine chest
+  press the lateral head of the triceps is secondary and the long head paler. A
+  part that gets less than a secondary mover does is paler still.
 - **Notes beside the body:** for the exercise that is shown, every muscle it
   works has a short note just outside the body, with a fine line to the
   muscle: the muscle's name and the sets the exercise gives it. Nothing is
@@ -433,10 +432,6 @@ The profile for the person's age sets the rest (`PROFILES`):
   - Glutes: hip extension is counted for the gluteus maximus and little for
     the medius; moving the leg out to the side the other way round, with half
     for the maximus, whose upper part helps there.
-  - Mid / lower traps: rows are counted for the middle part and half for the
-    lower (most for a bent-over row); a fly to the back and a face pull, most
-    for the lower. Pull-ups, pulldowns and a shrug with the arms held out count
-    equally for both.
   - Biceps: a neutral or overhand grip is counted a little less for the biceps
     brachii than for the brachialis.
   - Quads: a lift that straightens hip and knee together (squat, leg press,
@@ -610,7 +605,7 @@ supplies the shading.
   BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy
   by Gauthier Kervyn, CC BY-SA 4.0.
 - Changes made: projected to two flat views, reduced to outlines, grouped into
-  the 19 muscle regions and, for eight of them, into parts; hands and feet reduced to a silhouette; the abs are
+  the 20 muscle regions and, for seven of them, into parts; hands and feet reduced to a silhouette; the abs are
   divided at their three tendon bands; small patches of tendon inside a muscle
   are merged into it.
 

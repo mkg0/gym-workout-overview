@@ -29,7 +29,7 @@ NAMES, LEVELS, PX = meta['names'], meta['levels'], meta['px']
 INFO = {x['name']: x for x in json.load(open(structures))}
 W, H, CX = 200, 445, 100
 
-# the app's 19 muscle keys, matched on the model's structure names (first match wins)
+# the app's 20 muscle keys, matched on the model's structure names (first match wins)
 REGIONS = [
     ('chest_upper', r'clavicular part of .*pectoralis major'),
     ('chest_lower', r'(sternocostal|abdominal) part of .*pectoralis major'),
@@ -37,7 +37,8 @@ REGIONS = [
     ('delt_side', r'acromial part of .*deltoid'),
     ('delt_rear', r'spinal part of .*deltoid'),
     ('traps_upper', r'descending part of .*trapezius'),
-    ('traps_mid', r'(transverse|ascending) part of .*trapezius'),
+    ('traps_mid', r'transverse part of .*trapezius'),
+    ('traps_lower', r'ascending part of .*trapezius'),
     ('lats', r'latissimus dorsi'),
     ('lower_back', r'iliocostalis lumborum|longissimus thoracis|multifidus|spinalis thoracis'),
     ('biceps', r'biceps brachii|brachialis'),
@@ -65,8 +66,6 @@ PARTS = [
     ('biceps', 'brachialis', r'brachialis'),
     ('glutes', 'max', r'gluteus maximus'),
     ('glutes', 'med', r'gluteus (medius|minimus)'),
-    ('traps_mid', 'middle', r'transverse part of .*trapezius'),
-    ('traps_mid', 'lower', r'ascending part of .*trapezius'),
     ('chest_lower', 'mid', r'sternocostal part of .*pectoralis major'),
     ('chest_lower', 'lower', r'abdominal part of .*pectoralis major'),
     ('quads', 'vasti', r'vastus'),

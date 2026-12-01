@@ -384,7 +384,7 @@
       const says = share => (held ? `+${fmt(held.sets * wgt * share)} ${fmt(held.sets * wgt * share) === '1' ? 'set' : 'sets'}` : cap(ROLE[roleOf(wgt)]));   // an exercise of the library that is not in the day has no sets yet
       const where = key => VIEWS.map(v => [v, NOTES[v].spots[key]?.area || 0]).sort((a, b) => b[1] - a[1])[0];
       const parts = Object.keys(partsOf(m) || {}).filter(p => where(`${m}|${p}`)[1] >= 15);
-      if (parts.length) for (const p of parts) notes[where(`${m}|${p}`)[0]].push({ key: `${m}|${p}`, name: MUSCLES[m].parts[p], info: says(partShare(id, m, p)) });
+      if (parts.length) { for (const p of parts) if (partShare(id, m, p) > 0) notes[where(`${m}|${p}`)[0]].push({ key: `${m}|${p}`, name: MUSCLES[m].parts[p], info: says(partShare(id, m, p)) }); }   // no note for a part the exercise does not reach
       else if (where(m)[1]) notes[where(m)[0]].push({ key: m, name: MUSCLES[m].name, info: says(1) });
     }
     VIEWS.forEach(v => drawNotes($('body-' + v), v, notes[v]));
@@ -1340,7 +1340,7 @@
     // exercise on the figures, where a part it reaches less is paler.
     const pkeys = parts ? Object.keys(parts) : [];
     const bar = (it, p) => { const f = p ? partShare(it.id, m, p) : 1, n = pkeys.indexOf(p); return `<span class="n-bar${n > 0 ? ` p${n + 1}` : ''}"><i class="${it.w * f >= 1 ? '' : 'soft'}" style="width:${(it.sets * it.w * f / maxC * 100).toFixed(1)}%"></i></span>`; };
-    const hits = items.map(it => `<li data-hit="${it.d}:${it.i}"><span class="fig h-day">${DAYS[it.d]}</span><span class="h-name">${EXERCISES[it.id].name}<small>${fmt(it.sets)} sets as ${ROLE[roleOf(it.w)]} mover` +
+    const hits = items.filter(it => share(it) > 0).map(it => `<li data-hit="${it.d}:${it.i}"><span class="fig h-day">${DAYS[it.d]}</span><span class="h-name">${EXERCISES[it.id].name}<small>${fmt(it.sets)} sets as ${ROLE[roleOf(it.w)]} mover` +
       `${share(it) < 1 ? `, ${share(it) >= 0.75 ? 'most' : share(it) >= 0.5 ? 'half' : 'little'} of it here` : ''}</small></span>` +
       (part ? bar(it, part) : parts ? `<span class="n-bars" title="${attr(pkeys.map(p => `${parts[p]} +${fmt(it.sets * it.w * partShare(it.id, m, p))}`).join(', '))}">${pkeys.map(p => bar(it, p)).join('')}</span>` : bar(it, null)) +
       `<span class="fig h-val">+${fmt(it.sets * it.w * share(it))}</span></li>`).join('');
