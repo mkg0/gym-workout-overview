@@ -69,7 +69,7 @@
     rule('workMuscles', v => Number.isInteger(v) && v >= 1, 8, 'a whole number of muscles, 1 or more');
     rule('weekHigh', v => v > 0 && v < 1, 0.5, 'a share of the way from the weekly goal to the upper limit, between 0 and 1');
     rule('sets', v => v > 0, 3, 'a number of sets above 0');
-    if (typeof MODEL.reps !== 'string' && !num(MODEL.reps)) { out.push('MODEL.reps should be the usual reps, such as \'8–15\'. Using 8–15.'); MODEL.reps = '8–15'; }
+    if (typeof MODEL.reps !== 'string' && !num(MODEL.reps)) { out.push('MODEL.reps should be the usual reps, such as \'10–15\'. Using 10–15.'); MODEL.reps = '10–15'; }
     const okSets = v => { const r = [].concat(v); return r.length >= 1 && r.length <= 2 && r.every(n => num(n) && n > 0); };
     rule('readyGood', v => v > 0 && v <= 1, 0.9, 'a share from 0 to 1');
     rule('returns', v => v > 0 && v <= 1, 0.5, 'above 0 and at most 1');
@@ -275,7 +275,7 @@
   // before = the figures show fatigue going into the session instead of after it
   // edit = the program can be changed on the page; peek = an exercise of the library that is pointed
   // at in the list of ones to add; ask = the step that waits for a yes; who = the person's details are open
-  const state = { program: PROGRAMS[0]?.id, tab: 'week', muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false, edit: false, peek: null, ask: null, who: false, part: null, hoverPart: null };
+  const state = { program: PROGRAMS[0]?.id, tab: 'week', logEx: null, logSes: null, logOld: false, logDay: false, logHow: {}, logMore: 8, logSpan: '12', logMus: null, muscle: null, hoverMuscle: null, hoverEx: null, pinEx: null, before: false, edit: false, peek: null, ask: null, who: false, part: null, hoverPart: null };
   let P, A;
   const isWeek = () => state.tab === 'week';
   const hasSession = () => !isWeek() && !!P.days[state.tab];
@@ -522,7 +522,8 @@
     $('days').innerHTML = DAYS.map((wd, d) =>
       `<button class="day${P.days[d] ? '' : ' rest'}" data-tab="${d}" aria-current="${state.tab === d}">` +
       `<span class="d-wd">${wd}</span><b class="d-name">${esc(dayName(d))}</b></button>`).join('') +
-      `<button class="day week" data-tab="week" aria-current="${isWeek()}"><span class="d-wd">All</span><b class="d-name">Week</b></button>`;
+      `<button class="day week" data-tab="week" aria-current="${isWeek()}"><span class="d-wd">All</span><b class="d-name">Week</b></button>` +
+      (LOG ? `<button class="day week log" data-tab="log" aria-current="${isLog()}"><span class="d-wd">Done</span><b class="d-name">Log</b></button>` : '');   // only with a log of done sets
   }
 
   // ---- day summary ----
@@ -1625,7 +1626,448 @@
     }
   }
 
+  // ================= the log: sets that were done =================
+  // Served by server.js, the person's data may come with a log of their sets (log.json, which
+  // tools/log makes from an app's export). The page then has one more tab. It is about what was
+  // done and has no figures; nothing of the log can be changed on the page.
+  // A name is an exercise as the person logged it, with the library's exercise it is, if any. A
+  // session is a day's sets; its runs are its exercises in the order they were started, each with
+  // one value for the day: the estimated maximum of its best set (weight × (1 + reps / 30)), or
+  // the most reps in a set where the weight logged is the person's body weight, or there is none.
+  const LOG_FLAT = 0.015;   // a change within this share either way is flat (one rep more on a set of 20 is 2%)
+  const LOG_SHARE = 12;     // a muscle's history: an exercise counts by its share of the muscle's sets over this many weeks
+  const LOG_GAIN = 3, LOG_LOSS = 10;   // and its line closes about two thirds of its distance to what the sessions say in this many weeks, upwards and downwards
+  const LOG_VIEW = 13;      // a line over time shows this many weeks in its width; the rest is reached by moving it sideways
+  const LOG_TOP = 0.5;      // muscles: the bars run to this change at most
+  const LOG_MATCH = 0.6;    // a session is one of the plan's days when this share of the two's exercises is shared
+  const estOf = x => (x.kg ? x.kg * (1 + x.reps / 30) : x.reps);
+  const LOG = (() => {
+    const raw = SERVER && SAVED.log;
+    if (!raw || !Array.isArray(raw.names) || !Array.isArray(raw.sessions)) return null;
+    const names = raw.names.map((n, i) => ({ i, name: String(n?.[0] ?? ''), id: EXERCISES[n?.[1]] ? n[1] : null, body: n?.[2] === 'body', days: [] }));
+    const sessions = [];
+    for (const s of raw.sessions) {
+      const at = new Date(String(s?.at).replace(' ', 'T'));
+      const sets = (Array.isArray(s?.sets) ? s.sets : []).filter(x => Array.isArray(x) && names[x[0]] && x[2] > 0).map(x => ({ n: names[x[0]], kg: +x[1] || 0, reps: +x[2], t: +x[3] || 0 }));
+      if (isNaN(at) || !sets.length) continue;
+      const runs = [];
+      for (const x of sets) { let r = runs.find(r => r.n === x.n); if (!r) runs.push(r = { n: x.n, sets: [] }); r.sets.push(x); }
+      // an exercise that was started before the one above it was finished: the two were done in turn
+      runs.forEach((r, i) => { r.joined = i > 0 && r.sets[0].t < runs[i - 1].sets[runs[i - 1].sets.length - 1].t; });
+      // its length, from the first set to the last (the times are those of logging a set, so one set's time is added);
+      // none when the sets were typed in together afterwards
+      const span = sets[sets.length - 1].t - sets[0].t;
+      const gaps = runs.flatMap(r => r.sets.slice(1).map((x, k) => x.t - r.sets[k].t)).filter(g => g >= 20 && g <= 900).sort((a, b) => a - b);
+      sessions.push({ at, sets, runs, secs: span >= 300 && span <= 4 * 3600 ? span + SET_S : null, gap: gaps.length ? gaps[Math.floor(gaps.length / 2)] : null });
+    }
+    if (!sessions.length) return null;
+    sessions.sort((a, b) => a.at - b.at);
+    // the programs the person has trained by: the day each was started and its id (and, for one
+    // that is no longer in the file or has changed since, its name). A session belongs to the
+    // last one started by its day; before the first, to none.
+    const programs = (Array.isArray(raw.programs) ? raw.programs : []).map(e => ({ at: new Date(String(e?.[0]) + 'T00:00:00'), id: String(e?.[1] ?? ''), own: typeof e?.[2] === 'string' ? e[2] : null }))
+      .filter(e => !isNaN(e.at) && e.id).sort((a, b) => a.at - b.at);
+    sessions.forEach((ses, i) => { ses.i = i; ses.prog = programs.filter(e => e.at <= ses.at).pop() || null; for (const r of ses.runs) { r.ses = ses; r.n.days.push(r); } });
+    for (const n of names) {
+      n.byReps = n.body || !n.days.some(r => r.sets.some(x => x.kg));
+      for (const r of n.days) {
+        r.est = Math.max(...r.sets.map(estOf));   // with a body weight logged, that is the weight
+        r.val = n.byReps ? Math.max(...r.sets.map(x => x.reps)) : r.est;
+      }
+    }
+    return { names: names.filter(n => n.days.length), sessions, programs, from: typeof raw.from === 'string' ? raw.from : '', last: sessions[sessions.length - 1].at };
+  })();
+  const isLog = () => state.tab === 'log';
+  const kg = v => String(Math.round(v * 100) / 100);
+  const date = (at, o = {}) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(at.getFullYear() === LOG.last.getFullYear() && !o.year ? {} : { year: 'numeric' }), ...(o.wd ? { weekday: 'short' } : {}) });
+  const valOf = (n, v) => (n.byReps ? `${fmt(v)} ${plural(v, 'rep', 'reps')}` : `${fmt(v)} kg`);
+  // the sets of a run, as they were done: "45 kg · 3×10, 8; 47.5 kg · 8"; a new weight starts a new
+  // group, and sets in a row that are the same are said once, with their number before them. On the
+  // page the numbers carry the line: units, and the body weight sets were done at, are quieter.
+  const packed = (a, key) => a.reduce((out, x) => { const k = key(x), last = out[out.length - 1]; if (last && last.k === k) last.all.push(x); else out.push({ k, all: [x] }); return out; }, []);
+  const times = (g, text) => (g.all.length > 1 ? `${g.all.length}×${text}` : text);
+  const repsText = sets => packed(sets, x => x.reps).map(g => times(g, fmt(g.k))).join(', ');
+  const bodyOf = r => (r.n.body && r.sets[0].kg ? `body weight ${kg(r.sets[0].kg)} kg` : '');
+  function runText(r) {
+    if (r.n.byReps) return `${repsText(r.sets)} reps${bodyOf(r) ? ` · ${bodyOf(r)}` : ''}`;
+    return packed(r.sets, x => x.kg).map(g => `${kg(g.k)} kg · ${repsText(g.all)}`).join('; ');
+  }
+  // What the program allows an exercise: the top of its reps ("8–15": 15) and its sets, the most
+  // that any of the program's days gives it. Fewer are fine; more are marked wherever sets are shown.
+  let logLim = new Map();
+  const topOf = text => { const n = (String(text ?? '').match(/\d+(?:\.\d+)?/g) || []).map(Number); return n.length ? Math.max(...n) : null; };
+  function readLimits() {
+    logLim = new Map();
+    for (const day of P.days) for (const e of day?.exercises || []) {
+      const was = logLim.get(e.id), reps = topOf(e.reps), sets = topOf(e.setsText);
+      logLim.set(e.id, !was ? { reps, sets, repsText: e.reps, setsText: e.setsText } : { reps: was.reps == null || reps == null ? null : Math.max(was.reps, reps), sets: Math.max(was.sets, sets),
+        repsText: reps > was.reps ? e.reps : was.repsText, setsText: sets > was.sets ? e.setsText : was.setsText });
+    }
+  }
+  // (only in sessions of the program trained now, and only while that is the program looked at:
+  // sets done before it was started were not done by its numbers)
+  const limitOf = r => { const now = LOG.sessions[LOG.sessions.length - 1].prog; return (r.n.id && now && r.ses.prog === now && now.id === P.id && logLim.get(r.n.id)) || null; };
+  const repsOver = (r, x) => { const l = limitOf(r); return !!l && l.reps != null && x.reps > l.reps; };
+  // The sets of a run with their marks: above the program's range are reps over the top of its
+  // reps, and every set past its number of sets. After them stands an exclamation mark, which
+  // says what is above and what the program gives, when it is pointed at or touched.
+  const listOf = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+  const warnOf = why => (why.length ? `<i class="lwarn" role="img" aria-label="Above the program" data-why="${attr(`<b>Above the program</b>${why.map(w => `<span>${w}</span>`).join('')}`)}">!</i>` : '');
+  function runHtml(r) {
+    const l = limitOf(r), high = l && l.reps != null ? [...new Set(r.sets.filter(x => x.reps > l.reps).map(x => fmt(x.reps)))] : [];
+    const why = !l ? [] : [
+      high.length ? `${listOf(high)} reps in a set: the program gives this exercise ${esc(l.repsText)} reps.` : '',
+      l.sets != null && r.sets.length > l.sets ? `${r.sets.length} sets: the program gives it ${esc(l.setsText)}.` : '',
+    ].filter(Boolean);
+    // (sets are said together only when they are the same in their mark too)
+    const sets = r.sets.map((x, k) => ({ ...x, over: !!l && ((l.reps != null && x.reps > l.reps) || (l.sets != null && k >= l.sets)) }));
+    const reps = list => packed(list, x => x.reps + (x.over ? '!' : '')).map(g => `<span${g.all[0].over ? ' class="over"' : ''}>${times(g, fmt(g.all[0].reps))}</span>`).join(', ');
+    const unit = text => `<span class="lu">${text}</span>`;
+    if (r.n.byReps) return `<span class="lsets">${reps(sets)} ${unit('reps')}${bodyOf(r) ? `<span class="lu lbody">${bodyOf(r)}</span>` : ''}${warnOf(why)}</span>`;
+    return `<span class="lsets">${packed(sets, x => x.kg).map(g => `${kg(g.k)} ${unit('kg ·')} ${reps(g.all)}`).join(unit('; '))}${warnOf(why)}</span>`;
+  }
+  // What a run added against the one before it, each as its own figure: the weight (of its
+  // heaviest set), the reps (set by set, where the weight is no less), and the sets. Only what
+  // went up is said.
+  const gainHtml = parts => (parts.length ? `<span class="lgain">${parts.map(t => `<span>${t}</span>`).join('')}</span>` : '');
+  function runGain(r, prev) {
+    if (!prev) return '';
+    const heavier = Math.max(...r.sets.map(x => x.kg)) - Math.max(...prev.sets.map(x => x.kg));
+    const reps = r.sets.reduce((a, x, k) => a + (prev.sets[k] && x.kg >= prev.sets[k].kg ? Math.max(0, x.reps - prev.sets[k].reps) : 0), 0), more = r.sets.length - prev.sets.length;
+    return gainHtml([heavier > 0 && !r.n.body ? `+${kg(heavier)} kg` : '', reps > 0 ? `+${fmt(reps)} ${plural(reps, 'rep', 'reps')}` : '', more > 0 ? `+${more} ${plural(more, 'set', 'sets')}` : ''].filter(Boolean));
+  }
+  // a line through values, drawn to fill its box whatever its width (the stroke keeps its own)
+  const lineOf = pts => `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(' ')}"/></svg>`;
+  const spread = vals => { const lo = Math.min(...vals), hi = Math.max(...vals); return v => (hi > lo ? 1 - (v - lo) / (hi - lo) : 0.5); };
+
+  // ---- the time looked at, and how every exercise moved in it ----
+  // The time is the last 4 or 12 weeks up to the last session, or the time since the program the
+  // last session belongs to was started (the log says when). An exercise's change is its estimated maximum at its last session in
+  // that time against the one it had when the time began. Both are the average of two sessions,
+  // so that one good or bad day does not make the change: its last two in the time, against the
+  // two it starts from, which are its last two before the time unless they lie too far back
+  // (further than the time is long, or than four weeks if that is more), and else its first in
+  // it. With fewer than four sessions to read from, it is one against one. Within LOG_FLAT
+  // either way the exercise is flat. With the same best set in its last LOG_STALL sessions or
+  // more it is stalled, whatever it did before. With fewer than three sessions in the log it is
+  // new; with one session in the time and nothing in reach before it, it has been taken up
+  // again, and is set against its last session before the break.
+  const LOG_SPANS = [['4', '4 weeks'], ['12', '12 weeks'], ['plan', 'This program']];
+  const VERDICT = { up: 'Rising', flat: 'Flat', down: 'Falling', stall: 'Stalled', new: 'New', back: 'Resumed' };
+  const LOG_STALL = 4;
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  // the sessions in a row, up to the last, with the same best set (and no long break between them)
+  function stallOf(n) {
+    const d = n.days, end = d.length - 1; let k = 1;
+    while (k <= end && Math.abs(d[end - k].est / d[end].est - 1) < 0.005 && d[end - k + 1].ses.at - d[end - k].ses.at < LOG_SHARE * WEEK_MS) k++;
+    return k;
+  }
+  const WEEK_MS = 7 * 864e5;
+  const verdictOf = c => (c >= LOG_FLAT ? 'up' : c <= -LOG_FLAT ? 'down' : 'flat');
+  const signed = c => { const p = Math.round(c * 100); return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%'; };
+  const mark = v => `<span class="lv ${v}"><i></i>${VERDICT[v]}</span>`;
+  const planOf = e => PROGRAMS.find(p => p.id === e.id);
+  const progName = e => e.own ?? planOf(e)?.name ?? e.id;
+  function logMoves() {
+    const prog = LOG.sessions[LOG.sessions.length - 1].prog, start = prog && prog.at, span = state.logSpan === 'plan' && !start ? '12' : state.logSpan;
+    const from = span === 'plan' ? start : new Date(LOG.last.getTime() - span * WEEK_MS);
+    const old = new Date(from.getTime() - Math.max(LOG.last - from, 4 * WEEK_MS));
+    const text = span === 'plan' ? `since “${esc(progName(prog))}” was started, on ${date(start, { year: true })}` : `over the ${span} weeks to ${date(LOG.last, { year: true })}`;
+    const moves = LOG.names.map(n => {
+      const inside = n.days.filter(r => r.ses.at >= from);
+      if (!inside.length) return { n, verdict: 'out' };
+      const before = n.days.slice(0, n.days.length - inside.length), now = inside[inside.length - 1], sets = inside.reduce((a, r) => a + r.sets.length, 0);
+      let line = [...before.filter(r => r.ses.at >= old).slice(-2), ...inside];
+      if (n.days.length < 3) return { n, now, sets, line, verdict: 'new' };
+      const back = line.length < 2;
+      if (back) line = [before[before.length - 1], now];
+      const k = !back && line.length >= 4 ? 2 : 1, then = line[k - 1], was = mean(line.slice(0, k).map(r => r.est)), stall = stallOf(n);
+      const change = mean(line.slice(-k).map(r => r.est)) / was - 1;
+      return { n, then, now, sets, line, change, stall, verdict: back ? 'back' : stall >= LOG_STALL ? 'stall' : verdictOf(change) };
+    });
+    // a muscle: how far its line (see muscleLine) has moved in the time, from where it stood when the time began
+    const muscles = KEYS.map(m => {
+      const own = moves.filter(x => x.verdict !== 'out' && x.n.id && EXERCISES[x.n.id].muscles[m] >= 1), line = muscleLine(m), now = line[line.length - 1];
+      const then = line.filter(x => x.at < from).pop() || line[0];
+      const change = now && now.at >= from && then !== now ? now.v / then.v - 1 : null;
+      return { m, own, then, change, verdict: change == null ? null : verdictOf(change) };
+    });
+    return { span, start, from, text, moves, muscles };
+  }
+  // the set a session's value comes from, as it was done
+  // (reps above the program's are marked)
+  const topSet = r => r.sets.reduce((a, b) => (estOf(b) > estOf(a) ? b : a));
+  function bestSet(r) {
+    const x = topSet(r), over = repsOver(r, x), l = limitOf(r);
+    const reps = `<span${over ? ' class="over"' : ''}>${fmt(x.reps)}</span>`, warn = over ? warnOf([`${fmt(x.reps)} reps in a set: the program gives this exercise ${esc(l.repsText)} reps.`]) : '';
+    return `<span>${r.n.byReps ? `${reps} ${plural(x.reps, 'rep', 'reps')}` : `${kg(x.kg)} kg × ${reps}`}${warn}</span>`;
+  }
+  // what the one best set added against the other: the weight, and the reps where the weight is no less
+  function setGain(now, then) {
+    const x = topSet(now), was = topSet(then), reps = x.kg >= was.kg ? x.reps - was.reps : 0;
+    return gainHtml([x.kg > was.kg && !now.n.body ? `+${kg(x.kg - was.kg)} kg` : '', reps > 0 ? `+${fmt(reps)} ${plural(reps, 'rep', 'reps')}` : ''].filter(Boolean));
+  }
+
+  // A section's lead is one sentence; how its numbers are read opens under it on a click.
+  const howOf = (key, short, long) => `${short} <button class="lhow-btn" data-lhow="${key}" aria-expanded="${!!state.logHow[key]}">How this is read</button>` +
+    (state.logHow[key] ? `<span class="lhow">${long}</span>` : '');
+
+  // ---- the overview: how many exercises are rising, flat and falling, and what stands out ----
+  function logTop(L) {
+    const done = L.moves.filter(x => x.verdict !== 'out'), count = v => done.filter(x => x.verdict === v).length;
+    const moved = done.filter(x => x.change != null && x.verdict !== 'back').sort((a, b) => b.change - a.change), top = moved[0], low = moved[moved.length - 1];
+    const stalled = done.filter(x => x.verdict === 'stall');
+    const focus = L.muscles.filter(r => stars.has(r.m)), rising = focus.filter(r => r.verdict === 'up'), others = focus.filter(r => r.verdict !== 'up');
+    const opt = ([k, label]) => `<button class="${L.span === k ? 'on' : ''}" data-lspan="${k}" aria-pressed="${L.span === k}"` +
+      `${k === 'plan' && !L.start ? ' disabled title="The log does not say when a program was started"' : ''}>${label}</button>`;
+    const facts = [
+      top && top.change >= LOG_FLAT ? `<li><b>Biggest gain</b>${esc(top.n.name)}, ${signed(top.change)}</li>` : '',
+      low && low !== top && low.change <= -LOG_FLAT ? `<li><b>Biggest drop</b>${esc(low.n.name)}, ${signed(low.change)}</li>` : '',
+      stalled.length ? `<li><b>Stalled</b>${stalled.map(x => `${esc(x.n.name)}, the same best set for ${x.stall} sessions`).join('; ')}</li>` : '',
+      focus.length ? `<li><b>Focus muscles</b>${rising.length} of ${focus.length} rising` +
+        (others.length ? `; ${others.map(r => `${MUSCLES[r.m].name.toLowerCase()} ${r.verdict ? VERDICT[r.verdict].toLowerCase() : 'not measured'}`).join(', ')}` : '') + '</li>' : '',
+    ].join('');
+    return `<div class="sec lo"><p class="s-day">What was done</p><h2 class="s-title">Progress</h2>` +
+      `<p class="s-lede">How your exercises and muscles moved ${L.text}.</p>` +
+      `<p class="lo-span"><span class="seg" role="group" aria-label="The time looked at">${LOG_SPANS.map(opt).join('')}</span></p>` +
+      `<dl class="s-stats">${[[count('up'), 'exercises rising'], [count('flat'), 'flat'], [count('stall'), 'stalled', true], [count('down'), 'falling', true], [count('new') + count('back'), 'new or resumed']].map(([n, l, warn]) => `<div${n && warn ? ' class="warn"' : ''}><dt>${n}</dt><dd>${l}</dd></div>`).join('')}</dl>` +
+      `<ul class="lo-facts">${facts}</ul></div>`;
+  }
+
+  // ---- muscles: each with its verdict and its change; the starred ones lead; a click opens its history ----
+  // A muscle over the whole log, in two steps.
+  // What the sessions say (raw): it starts at 1, and every session of an exercise that trains it
+  // as a primary mover moves it by that exercise's step from its session before (its estimated
+  // maximum now over the one then), counted by the exercise's share of the muscle's sets in the
+  // LOG_SHARE weeks up to the session. A first session, and one after a longer break than that,
+  // has nothing to step from and leaves it where it is.
+  // What the muscle is taken to be (v): strength is not gained or lost in a session, so the line
+  // only follows the sessions over time. At each session it closes a part of its distance to
+  // what the sessions say: the longer since the session before, the more of it, and far more
+  // slowly downwards (LOG_LOSS weeks to close about two thirds) than upwards (LOG_GAIN weeks).
+  const muscleLines = new Map();
+  function muscleLine(m) {
+    if (muscleLines.has(m)) return muscleLines.get(m);
+    const runs = LOG.names.filter(n => n.id && EXERCISES[n.id].muscles[m] >= 1).flatMap(n => n.days.map((r, k) => ({ r, prev: n.days[k - 1] }))).sort((a, b) => a.r.ses.at - b.r.ses.at);
+    const items = []; let raw = 1;
+    runs.forEach(({ r, prev }, i) => {
+      const from = r.ses.at - LOG_SHARE * WEEK_MS;
+      if (prev && prev.est > 0 && prev.ses.at >= from) {
+        let own = 0, all = 0;
+        for (let k = i; k >= 0 && runs[k].r.ses.at >= from; k--) { all += runs[k].r.sets.length; if (runs[k].r.n === r.n) own += runs[k].r.sets.length; }
+        raw *= (r.est / prev.est) ** (own / all);
+      }
+      const last = items[items.length - 1];
+      if (last && last.ses === r.ses) { last.raw = raw; last.runs.push(r); } else items.push({ ses: r.ses, at: r.ses.at, raw, runs: [r] });
+    });
+    items.forEach((x, i) => {
+      const was = items[i - 1];
+      x.v = !was ? x.raw : was.v + (x.raw - was.v) * (1 - Math.exp(-(x.at - was.at) / WEEK_MS / (x.raw >= was.v ? LOG_GAIN : LOG_LOSS)));
+    });
+    muscleLines.set(m, items);
+    return items;
+  }
+  // the two sets an exercise's change is shown by: the best of the session it starts from, with its day, and of its last
+  const movedSets = x => `<span class="lx-sets fig">${x.then ? `${bestSet(x.then)}<small>${date(x.then.ses.at)}</small><u>→</u><b>${bestSet(x.now)}</b>${setGain(x.now, x.then)}` : `<b>${bestSet(x.now)}</b>`}</span>`;
+  // (every value of its chart is set against where the muscle stood when the time looked at began: r.then)
+  function muscleOpen(r, L) {
+    const line = muscleLine(r.m), base = r.then, pc = v => (Math.abs(v) < 0.005 ? '0%' : signed(v)), when = date(base.at, { year: true });
+    const items = line.map(x => ({ at: x.at, v: x.v / base.v - 1, raw: x.raw / base.v - 1,
+      tip: `<b>${date(x.at, { wd: true, year: true })}</b><span>${x === base ? 'Where the time looked at begins' : `${pc(x.v / base.v - 1)} against ${when}`}</span>` +
+        `<span>This session alone: ${pc(x.raw / base.v - 1)}</span>${x.runs.map(run => `<span>${esc(run.n.name)}: ${runText(run)}</span>`).join('')}` }));
+    const own = r.own.map(x => `<li><span class="lm-ex">${esc(x.n.name)}</span>${mark(x.verdict)}<b class="fig">${x.change == null ? '' : signed(x.change)}</b>${movedSets(x)}</li>`).join('');
+    return `<div class="lx-open lm-open"><p class="lx-what">Estimated strength: ${r.change == null ? `not trained ${L.text}` : `<b class="fig">${pc(r.change)}</b> ${L.text}`}. ` +
+      `Every value is set against where the muscle stood on ${when}. Drag the line or scroll sideways for earlier.</p>` +
+      plotOf('m:' + r.m, items, { label: pc, from: L.from, dots: true }) +
+      (own ? `<ul class="lm-list">${own}</ul>` : `<p class="lx-more">None of its exercises was done ${L.text}.</p>`) + '</div>';
+  }
+  // The bars run to LOG_TOP; a larger change fills its side.
+  function logMuscles(L) {
+    const rows = [...L.muscles].sort((a, b) => stars.has(b.m) - stars.has(a.m) || (b.change != null) - (a.change != null) || (b.change ?? 0) - (a.change ?? 0));
+    const top = Math.min(LOG_TOP, Math.max(0.1, ...rows.map(r => Math.abs(r.change ?? 0)))), w = c => (Math.min(1, Math.abs(c) / top) * 50).toFixed(1) + '%';
+    const known = rows.filter(r => r.change != null), count = v => known.filter(r => r.verdict === v).length;
+    const lastStar = stars.size < KEYS.length ? rows.filter(r => stars.has(r.m)).pop() : null;
+    const hasLine = m => LOG.names.some(n => n.id && EXERCISES[n.id].muscles[m] >= 1);   // only a muscle with a history opens
+    const none = rows.filter(r => r.change == null && !stars.has(r.m));   // not measured in this time: one line for them all
+    const html = rows.filter(r => !none.includes(r)).map(r => {
+      const c = r.change;
+      const has = hasLine(r.m), open = has && state.logMus === r.m;
+      return `<${has ? 'button' : 'div'} class="lm-row${stars.has(r.m) ? ' starred' : ''}${r === lastStar && !open ? ' lm-last' : ''}${open ? ' open' : ''}"${has ? ` data-lmus="${r.m}" aria-expanded="${open}"` : ''}><span class="lm-name">${stars.has(r.m) ? STAR : ''}${MUSCLES[r.m].name}</span>` +
+        `<span class="lm-v">${c == null ? '' : mark(r.verdict)}</span>` +
+        `<div class="lm-bar">${c == null ? '' : `<i class="${r.verdict}" style="${c >= 0 ? 'left' : 'right'}:50%;width:${w(c)}"></i>`}</div>` +
+        `<span class="lm-val fig">${c == null ? '–' : signed(c)}</span>` +
+        `<span class="lm-from">${r.own.map(x => esc(x.n.name)).join(', ')}</span></${has ? 'button' : 'div'}>` + (open ? muscleOpen(r, L) : '');
+    }).join('');
+    const lost = !none.length ? '' : `<p class="lm-none">Not measured in this time: ${none.map(r => (hasLine(r.m) ? `<button data-lmus="${r.m}" aria-expanded="${state.logMus === r.m}">${MUSCLES[r.m].name.toLowerCase()}</button>` : MUSCLES[r.m].name.toLowerCase())).join(', ')}.</p>` +
+      none.filter(r => hasLine(r.m) && state.logMus === r.m).map(r => muscleOpen(r, L)).join('');
+    const take = howOf('mus', `Change in estimated strength ${L.text}: of ${known.length} measured ${plural(known.length, 'muscle', 'muscles')}, ${count('up')} ${plural(count('up'), 'is', 'are')} rising, ${count('flat')} flat and ${count('down')} falling. A click on a muscle opens its history.`,
+      `A muscle is read from the exercises that train it as a primary mover, each counting by its share of the muscle’s sets; they are named beside it. Its line follows the sessions over weeks, not at once, and more slowly down than up: strength is not gained or lost in a session. In its history, the faint line is what each session alone says. It stands in for growth: nothing here measures size.`);
+    return `<div class="sec">${secHead('Muscles', take)}<div class="lm">${html}${lost}</div></div>`;
+  }
+
+  // ---- exercises: one row each, with its verdict, its change and the two sets it is read from; a click opens the whole of it ----
+  // Values over time as a line: items of { at, v, tip } and, for a second, faint line, raw.
+  // The values run between round ticks. LOG_VIEW weeks fill the width, with the last session at
+  // the right edge; what lies before is reached by moving the line sideways (it scrolls, and a
+  // mouse can drag it). Every month is named under it and ruled off; the time looked at is a band
+  // behind it, and the day a program was started is a line with its name. A pointer anywhere on it marks the session nearest to it and says what it is
+  // (plotAt); the items wait for that in "plots", by the plot's key.
+  const plots = new Map();
+  function ticksOf(lo, hi) {
+    const span = hi - lo || Math.abs(hi) || 1, rough = span / 4, mag = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= rough);
+    const out = [];
+    for (let v = Math.floor(lo / step + 1e-9) * step; out.length < 12; v += step) { out.push(+v.toFixed(10)); if (v >= hi - step * 1e-9) break; }
+    return out.length > 1 ? out : [out[0], +(out[0] + step).toFixed(10)];
+  }
+  function plotOf(key, items, { label, from = null, dots = false }) {
+    const t1 = items[items.length - 1].at, t0 = new Date(Math.min(items[0].at, t1 - LOG_VIEW * WEEK_MS)), span = t1 - t0, all = items.flatMap(x => (x.raw == null ? [x.v] : [x.v, x.raw]));
+    const ticks = ticksOf(Math.min(...all), Math.max(...all)), lo = ticks[0], hi = ticks[ticks.length - 1];
+    const X = at => (at - t0) / span, Y = v => 1 - (v - lo) / (hi - lo), pct = f => (f * 100).toFixed(3) + '%';
+    const pts = items.map(x => [X(x.at), Y(x.v)]);
+    plots.set(key, { items, pts });
+    let months = '', names = '';
+    for (let d = new Date(t0.getFullYear(), t0.getMonth() + 1, 1); d <= t1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      months += `<i class="lp-month" style="left:${pct(X(d))}"></i>`;
+      names += `<span style="left:${pct(X(d))}">${d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span>`;
+    }
+    const band = (from && from > t0 && from < t1 ? `<i class="lp-band" style="left:${pct(X(from))}"></i>` : '') +
+      LOG.programs.filter(e => e.at > t0 && e.at <= t1).map(e => `<i class="lp-prog${t1 - e.at < LOG_VIEW * WEEK_MS / 3 ? ' left' : ''}" style="left:${pct(X(e.at))}"><span>${esc(progName(e))}</span></i>`).join('');
+    return `<div class="lp" data-plot="${attr(key)}"><div class="lp-y">${ticks.map(v => `<span style="top:${pct(Y(v))}">${label(v)}</span>`).join('')}</div>` +
+      `<div class="lp-scroll"><div class="lp-wide" style="width:${(span / (LOG_VIEW * WEEK_MS) * 100).toFixed(1)}%">` +
+      `<div class="lp-area">${band}${months}${ticks.map(v => `<i class="lp-grid${v === 0 ? ' zero' : ''}" style="top:${pct(Y(v))}"></i>`).join('')}` +
+      (items.length > 1 ? (items[0].raw == null ? '' : `<span class="lp-raw">${lineOf(items.map(x => [X(x.at), Y(x.raw)]))}</span>`) + lineOf(pts) : '') +
+      (dots || items.length === 1 ? pts.map(([x, y]) => `<i class="lp-dot" style="left:${pct(x)};top:${pct(y)}"></i>`).join('') : '') +
+      `<i class="lp-cross" hidden></i><i class="lp-at" hidden></i></div><div class="lp-x">${names}</div></div></div></div>`;
+  }
+  // the session of a plot that is nearest to the pointer: a line and a mark on it, and what it is in a tag
+  let plotOn = null;
+  function plotAt(e) {
+    const area = e.target.closest ? e.target.closest('.lp-area') : null, plot = area && plots.get(area.closest('.lp').dataset.plot);
+    if (!plot) return plotOff();
+    const box = area.getBoundingClientRect(), f = (e.clientX - box.left) / box.width;
+    const k = plot.pts.reduce((best, p, i) => (Math.abs(p[0] - f) < Math.abs(plot.pts[best][0] - f) ? i : best), 0);
+    if (plotOn && plotOn !== area) plotOff();
+    plotOn = area;
+    const cross = area.querySelector('.lp-cross'), at = area.querySelector('.lp-at');
+    cross.hidden = at.hidden = false;
+    cross.style.left = at.style.left = (plot.pts[k][0] * 100).toFixed(2) + '%'; at.style.top = (plot.pts[k][1] * 100).toFixed(2) + '%';
+    showTip(plot.items[k].tip, e);
+    return true;
+  }
+  function plotOff() {
+    if (plotOn) { plotOn.querySelectorAll('.lp-cross, .lp-at').forEach(el => { el.hidden = true; }); plotOn = null; hideTip(); }
+    return false;
+  }
+  function logChart(n, from) {
+    const days = n.days, last = days[days.length - 1], best = days.reduce((a, r) => (r.val >= a.val ? r : a));
+    const items = days.map(r => ({ at: r.ses.at, v: r.val, tip: `<b>${date(r.ses.at, { wd: true, year: true })}</b><span>${runText(r)}</span>${n.byReps ? '' : `<span>Estimated maximum ${fmt(r.val)} kg</span>`}` }));
+    const list = days.map((r, k) => `<li><span class="lx-when">${date(r.ses.at, { year: true })}</span><span class="fig">${runHtml(r)}${runGain(r, days[k - 1])}</span><span class="lx-est fig">${n.byReps ? '' : fmt(r.val) + ' kg'}</span></li>`).slice(-10).reverse().join('');
+    return `<div class="lx-open"><p class="lx-what">${n.byReps ? 'Most reps in a set' : 'Estimated maximum'}: <b class="fig">${valOf(n, last.val)}</b> now, ` +
+      (best === last ? 'the highest in the log.' : `<b class="fig">${valOf(n, best.val)}</b> at its highest, on ${date(best.ses.at, { year: true })}.`) + ' The line shows the last three months: drag it or scroll sideways for earlier.</p>' +
+      plotOf('x:' + n.i, items, { label: v => valOf(n, v), from, dots: true }) +
+      `<ul class="lx-list">${list}</ul>${days.length > 10 ? `<p class="lx-more">The last 10 of ${days.length} sessions. Every session is a point on the line.</p>` : ''}</div>`;
+  }
+  // The day of the plan that is trained next: today's until its session is over by the clock (the
+  // hour the person trains and the length the plan works out for the day), else the first after it.
+  function nextDay() {
+    const t = new Date(), d0 = (t.getDay() + 6) % 7, hour = t.getHours() + t.getMinutes() / 60;
+    for (let k = 0; k < 8; k++) { const d = (d0 + k) % 7; if (P.days[d] && (k || hour < WORKOUT_HOUR + daySeconds(d) / 3600)) return { d, today: !k }; }
+    return null;
+  }
+  function logExercises(L) {
+    // one day's exercises only, in its order: the day that is trained next (it moves on with the days), or one that was chosen
+    const next = nextDay(), d = state.logDay === 'next' ? next?.d : P.days[state.logDay] ? state.logDay : null;
+    const only = d == null ? null : { d, next: !!next && next.d === d, today: !!next && next.d === d && next.today };
+    const planned = [...new Set((only ? [P.days[only.d]] : P.days).flatMap(day => (day ? day.exercises.map(e => e.id) : [])))];
+    const recent = (a, b) => b.n.days[b.n.days.length - 1].ses.at - a.n.days[a.n.days.length - 1].ses.at;
+    const found = planned.map(id => L.moves.filter(x => x.n.id === id).sort(recent)[0] || id), first = found.filter(x => x.n);
+    const rest = only ? [] : L.moves.filter(x => !first.includes(x)).sort(recent);
+    const row = x => {
+      const n = x.n, days = n.days, last = days[days.length - 1], open = state.logEx === n.i, line = x.line || [];
+      const y = spread(line.map(r => r.val)), pts = line.map((r, k) => [line.length > 1 ? k / (line.length - 1) : 1, y(r.val)]);
+      return `<button class="lx-row${open ? ' open' : ''}${x.verdict === 'out' ? ' out' : ''}" data-lex="${n.i}" aria-expanded="${open}"><span class="lx-name">${esc(n.name)}<small>${days.length} ${plural(days.length, 'session', 'sessions')}, last on ${date(last.ses.at)}${x.verdict === 'stall' ? `<em>same best set for ${x.stall} sessions</em>` : ''}</small></span>` +
+        `<span class="lx-spark">${line.length > 1 ? lineOf(pts) + `<i style="left:100%;top:${(pts[pts.length - 1][1] * 100).toFixed(1)}%"></i>` : ''}</span>` +
+        `<span class="lx-v">${x.verdict === 'out' ? '<span class="lv">Not done in this time</span>' : mark(x.verdict)}${x.change == null ? '' : `<b class="fig">${signed(x.change)}</b>`}</span>` +
+        `${movedSets({ ...x, now: x.now || last })}</button>` + (open ? logChart(n, L.from) : '');
+    };
+    const none = id => `<p class="lx-row out"><span class="lx-name">${esc(EXERCISES[id].name)}<small>No sets in the log</small></span></p>`;
+    const days = P.days.map((day, k) => k).filter(k => P.days[k]), isNext = k => !!next && next.d === k;
+    const pick = !days.length ? '' : `<span class="seg lx-pick" role="group" aria-label="The exercises listed">` +
+      [['', 'Whole program', !only, ''], ...days.map(k => [isNext(k) ? 'next' : k, isNext(k) ? `${next.today ? 'Today' : 'Next'}: ${DAYS[k]}` : DAYS[k], only?.d === k, `${DAY_NAMES[k]}: ${dayName(k)}`])]
+        .map(([v, label, on, tip]) => `<button class="${on ? 'on' : ''}" data-lday="${v}" aria-pressed="${on}"${tip ? ` title="${attr(tip)}"` : ''}>${label}</button>`).join('') + '</span>';
+    const take = howOf('ex', (only ? `Only the exercises of “${esc(dayName(only.d))}”, ${only.today ? 'the day of the program that is trained today' : only.next ? `the day of the program that is trained next, on ${DAY_NAMES[only.d]}` : `the program’s ${DAY_NAMES[only.d]}`}, in its order. ` : '') +
+      `How each exercise moved ${L.text}: its change, and its best set then and now.`,
+      `The change is read from the estimated maximum of an exercise’s best sets, weight × (1 + reps ÷ 30): the average of its last two sessions against the average of the two it starts from, or one against one when there are fewer than four. The two sets shown are the best of the later session of each pair. Within ${fmt(LOG_FLAT * 100)}% either way it is flat. ` +
+      `“Stalled” has had the same best set for ${LOG_STALL} sessions or more in a row. “New” has too few sessions to compare; “Resumed” is set against its last session before a long break. Green is what was added. Red, with a mark that says why, is above the program’s reps or sets; only sessions of the program trained now are marked.`);
+    return `<div class="sec">${secHead('Exercises', take, pick)}<div class="lx">${(only ? found : first).map(x => (x.n ? row(x) : none(x))).join('')}${state.logOld ? rest.map(row).join('') : ''}</div>` +
+      (rest.length ? `<p class="v-more"><button class="btn" data-lold aria-expanded="${state.logOld}">${state.logOld ? 'Hide the others' : `Show ${rest.length} more, not in this plan`}` +
+        `<svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button></p>` : '') + '</div>';
+  }
+
+  // ---- sessions: newest first, one line each; a click opens its exercises ----
+  // A session is one of the plan's days when most of the two's exercises are shared; the plan's
+  // own numbers for that day then stand beside what was done.
+  function planDay(ses) {
+    const ids = new Set(ses.runs.map(r => r.n.id).filter(Boolean)), plan = ses.prog && planOf(ses.prog);
+    let best = null, share = 0;
+    for (const day of plan ? plan.days : []) {
+      if (!day) continue;
+      const own = new Set(day.exercises.map(e => e.id)), both = [...own].filter(id => ids.has(id)).length, s = both / (own.size + ids.size - both);
+      if (s > share) { share = s; best = day; }
+    }
+    return share >= LOG_MATCH ? best : null;
+  }
+  // An exercise of an open session, against the time before it: what it added, the sets of that
+  // time, its value (estimated maximum, or most reps), the change of its estimated maximum, and
+  // whether that is the highest the log had seen by then.
+  function sesRun(r) {
+    const days = r.n.days, k = days.indexOf(r), prev = days[k - 1], top = Math.max(0, ...days.slice(0, k).map(x => x.est));
+    const change = prev && prev.est > 0 ? r.est / prev.est - 1 : null;
+    return `<li><span class="ls-name">${esc(r.n.name)}${r.joined ? '<small>in turn with the one above</small>' : ''}</span>` +
+      `<span class="ls-sets fig">${runHtml(r)}${runGain(r, prev)}<small>${prev ? `Before, on ${date(prev.ses.at)}: ${runText(prev)}` : 'First time in the log'}</small></span>` +
+      `<span class="ls-est fig">${valOf(r.n, r.val)}<small>${r.n.byReps ? 'most reps' : 'est. maximum'}</small></span>` +
+      `<span class="ls-move">${change == null ? '' : `<span class="lv ${verdictOf(change)}"><i></i><b class="fig">${signed(change)}</b></span>`}${prev && r.est > top ? '<small class="top">highest so far</small>' : ''}</span></li>`;
+  }
+  // how a session went: its exercises that went up, stayed flat and went down against the time before
+  function sesMoves(ses) {
+    const c = { up: 0, flat: 0, down: 0 };
+    for (const r of ses.runs) { const prev = r.n.days[r.n.days.indexOf(r) - 1]; if (prev && prev.est > 0) c[verdictOf(r.est / prev.est - 1)]++; }
+    const said = ['up', 'flat', 'down'].filter(v => c[v]);
+    return `<span class="ls-res" title="${said.length ? `Its exercises against the time before: ${listOf(said.map(v => `${c[v]} ${v}`))}` : ''}">${said.map(v => `<span class="lv ${v}"><i></i>${c[v]} ${v}</span>`).join('')}</span>`;
+  }
+  function logSessions() {
+    const all = LOG.sessions, shown = all.slice(-state.logMore).reverse();
+    const rows = shown.map(ses => {
+      const d = planDay(ses), open = state.logSes === ses.i, before = all[ses.i - 1];
+      const plan = (text, title) => (d ? `<small title="${title}">plan ${text()}</small>` : '');
+      return `<button class="ls-row${open ? ' open' : ''}" data-lses="${ses.i}" aria-expanded="${open}"><span class="ls-when">${date(ses.at, { wd: true, year: true })}</span>` +
+        `<span class="ls-day">${d ? esc(d.name) : ''}</span>${sesMoves(ses)}` +
+        `<span class="ls-n fig">${ses.secs == null ? '–' : length(ses.secs)}${ses.secs == null ? '' : plan(() => length(listSeconds(d.exercises)), 'The length the plan works out for this day')}</span>` +
+        `<span class="ls-n fig">${ses.sets.length} sets${plan(() => fmt(d.exercises.reduce((a, e) => a + e.sets, 0)), 'The sets the plan has for this day')}</span>` +
+        `<span class="ls-n fig">${ses.gap == null ? '–' : clock(ses.gap)}<small>set to set</small></span></button>` +
+        (open ? `<ul class="ls-open">${ses.runs.map(sesRun).join('')}</ul>` : '') +
+        (ses.prog && (!before || before.prog !== ses.prog) ? `<p class="ls-start"><b>${esc(progName(ses.prog))}</b> started on ${date(ses.prog.at, { year: true })}${before ? '' : ', before the first session in the log'}</p>` : '');
+    }).join('');
+    const last = all[all.length - 1].prog, mine = last ? all.filter(s => s.prog === last).length : 0;
+    const take = howOf('ses', `${all.length} sessions, from ${date(all[0].at, { year: true })} to ${date(LOG.last, { year: true })}` +
+      (last ? `; the last ${mine === 1 ? 'one belongs' : `${mine} belong`} to “${esc(progName(last))}”` : '') + '. A click opens a session.',
+      `Beside a session stands how many of its exercises went up, stayed flat and went down against the time before. Its length runs from its first set to its last; “set to set” is the usual time from one set of an exercise to the next, the set itself included. ` +
+      `A session that is a day of its program is named after it, with what the plan has for that day. An open session sets each exercise against the time before it: what was added, the sets of that time, and how far its estimated maximum moved. A line marks where a program was started.`);
+    return `<div class="sec">${secHead('Sessions', take)}<div class="ls">${rows}</div>` +
+      (all.length > shown.length ? `<p class="v-more"><button class="btn" data-lmore>Show older sessions</button></p>` : '') +
+      `<p class="log-from">${esc(LOG.from)}. The log is read as it is: nothing in it can be changed here.</p></div>`;
+  }
+  function renderLog() {
+    const el = $('log'), moved = new Map([...el.querySelectorAll('.lp')].map(lp => { const sc = lp.querySelector('.lp-scroll'); return [lp.dataset.plot, sc.scrollWidth - sc.scrollLeft]; }));
+    readLimits(); plots.clear(); plotOn = null;
+    const L = logMoves();
+    el.innerHTML = logTop(L) + logMuscles(L) + logExercises(L) + logSessions();
+    el.querySelectorAll('.lp').forEach(lp => { const sc = lp.querySelector('.lp-scroll'); sc.scrollLeft = sc.scrollWidth - (moved.get(lp.dataset.plot) ?? 0); });   // a line stays where it was moved to; a new one stands at its end
+  }
+
   function render() {
+    page.classList.toggle('logging', isLog()); $('log').hidden = !isLog();
+    if (isLog()) { renderBar(); renderDays(); return renderLog(); }
     renderBar(); renderDays(); renderSummary(); renderLegend(); paintBody(); renderSide();
     renderMuscle(); renderNotes(); renderVolume(); renderRecovery();
   }
@@ -1673,7 +2115,7 @@
       if (Object.keys(e).length) exercises[id] = e;
     }
     const person = personNext || USER.person;
-    return { ...noted(USER), ...(person ? { person } : {}), exercises, stars: [...stars], programs: PROGRAMS.map(rawProgram) };
+    return { ...noted(USER), ...(typeof USER.id === 'string' ? { id: USER.id } : {}), ...(person ? { person } : {}), exercises, stars: [...stars], programs: PROGRAMS.map(rawProgram) };
   }
   // Every change is sent a moment after it is made, so a run of changes goes as one. The server
   // asks for the PIN when this device has not given it: a pop-up takes it and the save goes again.
@@ -1854,10 +2296,22 @@
     const t = e.target, d = state.tab;
     let el;
     if ((el = t.closest('[data-tab]'))) {
-      state.tab = el.dataset.tab === 'week' ? 'week' : +el.dataset.tab;
+      state.tab = el.dataset.tab === 'week' ? 'week' : el.dataset.tab === 'log' ? 'log' : +el.dataset.tab;
+      hideTip();
       state.pinEx = state.hoverEx = state.peek = state.ask = null; state.before = false; addText = '';
       return render();
     }
+    // ---- the log ----
+    // the mark on sets above the program says why; it does not open or close the row it is in
+    if ((el = t.closest('[data-why]'))) { showTip(el.dataset.why, e); letGo = () => { hideTip(); letGo = null; }; return; }
+    if ((el = t.closest('[data-lex]'))) { state.logEx = state.logEx === +el.dataset.lex ? null : +el.dataset.lex; hideTip(); return renderLog(); }
+    if ((el = t.closest('[data-lmus]'))) { state.logMus = state.logMus === el.dataset.lmus ? null : el.dataset.lmus; hideTip(); return renderLog(); }
+    if ((el = t.closest('[data-lses]'))) { state.logSes = state.logSes === +el.dataset.lses ? null : +el.dataset.lses; return renderLog(); }
+    if ((el = t.closest('[data-lhow]'))) { state.logHow[el.dataset.lhow] = !state.logHow[el.dataset.lhow]; return renderLog(); }
+    if (t.closest('[data-lold]')) { state.logOld = !state.logOld; return renderLog(); }
+    if ((el = t.closest('[data-lday]'))) { const v = el.dataset.lday; state.logDay = v === 'next' ? v : v ? +v : false; try { localStorage.setItem('wo-log-day', v === 'next' || !v ? v : 'd' + v); } catch {} return renderLog(); }
+    if ((el = t.closest('[data-lspan]'))) { state.logSpan = el.dataset.lspan; try { localStorage.setItem('wo-log-span', state.logSpan); } catch {} return renderLog(); }
+    if (t.closest('[data-lmore]')) { state.logMore += 20; return renderLog(); }
     // ---- the person ----
     if ((el = t.closest('[data-sex]'))) return void $('person').querySelectorAll('[data-sex]').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
     if ((el = t.closest('[data-person]'))) {
@@ -2069,7 +2523,8 @@
     else if (vrow) showTip(partTip(m, vrow.dataset.vpart), e);
     else if (t.closest('.v-row[data-muscle]')) showTip(volTip(m), e);
     else if (t.closest('[data-load]')) showTip(loadTip(t.closest('[data-load]').dataset.load), e);
-    else if (!t.closest('.chart')) hideTip();
+    else if (t.closest('[data-why]')) showTip(t.closest('[data-why]').dataset.why, e);   // the mark on sets above the program, in the log
+    else if (!t.closest('.chart, .lp-area')) hideTip();   // (a line of the log has its own tag, see plotAt)
     const row = t.closest('[data-d][data-i]'), hit = t.closest('[data-hit]')?.dataset.hit.split(':');   // an exercise of the day, or one in the list of what hits a muscle
     setHoverEx(row ? { d: +row.dataset.d, i: +row.dataset.i } : hit ? { d: +hit[0], i: +hit[1] } : null);
     // an exercise of the library that could be added: the figures show the muscles it works
@@ -2078,10 +2533,27 @@
   });
   page.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; setHoverMuscle(null); setHoverEx(null); hideTip(); if (state.peek) { state.peek = null; renderLegend(); paintBody(); } });
 
+  // A line of the log: the pointer anywhere on it marks the nearest session. A finger does the same
+  // when it touches the line or slides along it; the mark stays until the page is touched elsewhere.
+  $('log').addEventListener('pointermove', e => { if (e.target.closest('.lp-area')) plotAt(e); else if (e.pointerType !== 'touch') plotOff(); });
+  $('log').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') plotAt(e); });
+  $('log').addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') plotOff(); });
+  addEventListener('pointerdown', e => { if (plotOn && !(e.target.closest && e.target.closest('.lp-area'))) plotOff(); });
+  // a mouse drags a line sideways, to earlier or later sessions (a finger or a trackpad scrolls it)
+  $('log').addEventListener('pointerdown', e => {
+    const sc = e.pointerType === 'mouse' && e.button === 0 ? e.target.closest('.lp-scroll') : null;
+    if (!sc) return;
+    const x0 = e.clientX, left = sc.scrollLeft;
+    const move = ev => { sc.scrollLeft = left - (ev.clientX - x0); if (Math.abs(ev.clientX - x0) > 3) sc.classList.add('dragging'); };
+    const end = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); sc.classList.remove('dragging'); };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    e.preventDefault();
+  });
+
   let resizeTimer;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { drawChart(); drawBody(); drawDayBody(); paintBody(); }, 120); });
+  addEventListener('resize', () => { clearTimeout(resizeTimer); letGo?.(); resizeTimer = setTimeout(() => { if (isLog()) return; drawChart(); drawBody(); drawDayBody(); paintBody(); }, 120); });
   // the charts mark now: they are drawn again every few minutes, unless a tag is showing on one
-  setInterval(() => { if (tip.hidden && !document.hidden) { drawChart(); drawBody(); drawDayBody(); } }, 5 * 60 * 1000);
+  setInterval(() => { if (tip.hidden && !document.hidden && !isLog()) { drawChart(); drawBody(); drawDayBody(); } }, 5 * 60 * 1000);
 
   VIEWS.forEach(view => { buildBody($('body-' + view), view); buildBody($('mini-' + view), view, true); });
 
@@ -2117,7 +2589,9 @@
   let chosen = q.get('program');
   if (!PROGRAMS.some(p => p.id === chosen)) try { chosen = localStorage.getItem('wo-program'); } catch {}
   if (PROGRAMS.some(p => p.id === chosen)) state.program = sel.value = chosen;
-  if (q.get('tab') === 'week') state.tab = 'week'; else if (/^[0-6]$/.test(q.get('tab') || '')) state.tab = +q.get('tab');
+  if (LOG) state.logSes = LOG.sessions.length - 1;   // the last session is open
+  try { const span = localStorage.getItem('wo-log-span'); if (LOG_SPANS.some(([k]) => k === span)) state.logSpan = span; const day = localStorage.getItem('wo-log-day') || ''; state.logDay = day === 'next' || day === '1' ? 'next' : /^d[0-6]$/.test(day) ? +day[1] : false; } catch {}   // the time looked at in the log is kept in this browser
+  if (q.get('tab') === 'week') state.tab = 'week'; else if (q.get('tab') === 'log' && LOG) state.tab = 'log'; else if (/^[0-6]$/.test(q.get('tab') || '')) state.tab = +q.get('tab');
   if (MUSCLES[q.get('muscle')]) state.muscle = q.get('muscle');
   setProgram(state.program);
 })();

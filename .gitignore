@@ -17,6 +17,7 @@ tools/body/__pycache__/
 
 # what server.js keeps: your saved program and profile, its backups, and the PIN (as a hash)
 user.json
+log.json
 backups/
 .auth.json
 *.tmp

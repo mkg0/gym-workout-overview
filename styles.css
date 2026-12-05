@@ -543,6 +543,151 @@ h3 + .key { margin: 6px 0 2px; }
 .h-name small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .h-val { text-align: right; font-size: 13px; }
 
+/* ================= the log: what was done, on a tab of its own, without the figures ================= */
+.page.logging #summary, .page.logging #stage, .page.logging .panel, .page.logging #analysis { display: none; }
+.page.logging .hero { display: block; }
+#log[hidden] { display: none; }
+#log { margin-top: 84px; }
+.day.log { margin-left: 0; }
+.log-from { margin-top: 44px; font-size: 13px; color: var(--muted); }
+/* a row that opens: the whole of it is the button */
+.lx-row, .ls-row { display: grid; align-items: center; width: calc(100% + 28px); margin: 0 -14px; padding: 10px 14px; border-radius: 16px; }
+button.lm-row { width: calc(100% + 28px); margin: 0 -14px; padding: 0 14px; border-radius: 14px; }
+@media (hover: hover) { .lx-row:hover, .ls-row:hover, button.lm-row:hover { background: var(--wash); } }
+.lx-row.open, .ls-row.open, .lm-row.open { background: var(--wash); }
+/* beside sets as they were done: in green, what was added against the time before ("+2.5 kg", "+3 reps", "+1 set"); on them, in red, what is above the program's reps or sets */
+.lgain { display: inline-flex; gap: 9px; margin-left: 12px; color: var(--good); font-weight: 500; white-space: nowrap; }
+.lx-sets .lgain { margin-left: 4px; font-size: 13px; }
+.lsets .lu { color: var(--muted); }
+.lsets .lbody { margin-left: 10px; font-size: 12px; }
+.lsets .over, .lx-sets .over { color: var(--hot); }
+.lsets .over, .lx-sets .over { font-weight: 600; }
+.lwarn { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 7px; border-radius: 50%; background: var(--hot); color: var(--ground);
+  font-size: 11px; font-weight: 700; font-style: normal; line-height: 1; vertical-align: 1px; cursor: help; }
+/* the verdict on an exercise or a muscle: a dot in its colour and one word */
+.lv { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; }
+.lv i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--none); }
+.lv.up i { background: var(--good); }
+.lv.down i { background: var(--warm); }
+.lv.new i, .lv.back i { background: none; border: 1.5px solid var(--none); }
+.lv.stall i { background: none; border: 2px solid var(--warm); }
+.lv:not(.up):not(.down):not(.flat):not(.new):not(.back):not(.stall) { color: var(--muted); }
+/* how a section is read: a quiet button in its lead, and the text it opens */
+.lhow-btn { font-size: 13px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; white-space: nowrap; }
+@media (hover: hover) { .lhow-btn:hover { color: var(--text); } }
+.lhow-btn[aria-expanded="true"] { color: var(--text); }
+.lhow { display: block; margin-top: 10px; font-size: 14px; line-height: 1.5; }
+
+/* the overview: the page's large title, the time looked at, and the counts */
+.lo { padding-bottom: 84px; }
+.lo .s-lede { max-width: 46ch; }
+.lo-span { margin-top: 22px; }
+.lo-span .seg button, .lx-pick button { padding: 4px 13px 5px; font-size: 13px; }
+.lx-pick { flex: none; max-width: 100%; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.lx-pick button { white-space: nowrap; }
+.lo-span .seg button:disabled { opacity: 0.4; cursor: default; }
+.lo-facts { display: grid; gap: 6px; margin-top: 30px; font-size: 15px; }
+.lo-facts b { display: inline-block; min-width: 132px; font-size: 13px; color: var(--muted); }
+
+/* muscles: a bar to the right of the middle for what went up, to the left for what went down */
+.lm { margin-top: 30px; }
+.lm-row { display: grid; grid-template-columns: 160px 78px minmax(120px, 340px) 50px minmax(0, 1fr); column-gap: 20px; align-items: center; min-height: 28px; }
+.lm-row.lm-last { margin-bottom: 14px; }
+.lm-none { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.lm-none button { text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+@media (hover: hover) { .lm-none button:hover { color: var(--text); } }
+.lm-none button[aria-expanded="true"] { color: var(--text); }
+.lm-none + .lm-open { margin-top: 18px; }
+.lm-name { display: flex; align-items: center; gap: 7px; font-size: 14.5px; white-space: nowrap; }
+.lm-name svg { flex: none; width: 13px; height: 13px; color: var(--star); fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.lm-row.starred .lm-name, .lm-row.starred .lm-val { font-weight: 600; }
+.lm-bar { position: relative; height: 6px; }
+.lm-bar::before { content: ""; position: absolute; left: 50%; top: -6px; bottom: -6px; border-left: 1px solid var(--edge); }
+.lm-bar i { position: absolute; top: 0; height: 100%; min-width: 3px; border-radius: 999px; background: var(--none); }
+.lm-bar i.up { background: var(--good); }
+.lm-row.starred .lm-v .lv { font-weight: 400; }
+.lm-bar i.down { background: var(--warm); }
+.lm-val { text-align: right; font-size: 13.5px; }
+/* an opened muscle: its line over the whole log, then its exercises in the time looked at */
+.lm-open { padding-bottom: 30px; }
+.lm-list { margin: 26px 0 0 90px; max-width: 860px; }
+.lm-list li { display: grid; grid-template-columns: minmax(0, 1.1fr) 78px 54px minmax(0, 1.6fr); column-gap: 18px; align-items: baseline; padding: 5px 0; font-size: 14px; }
+.lm-list li > b { text-align: right; }
+.lm-from { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* exercises: name, the line of its sessions in the time looked at, its verdict and change, and the two sets it is read from */
+.lx { margin-top: 24px; }
+.lx-row { grid-template-columns: minmax(0, 1.2fr) minmax(80px, 0.8fr) 150px minmax(0, 1.5fr); column-gap: 30px; }
+.lx-row.out { color: var(--muted); }
+.lx-name { font-size: 15px; line-height: 1.3; }
+.lx-name small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.lx-name small em { display: block; font-style: normal; color: var(--warm); }
+.lx-spark { position: relative; height: 24px; }
+.lx-spark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#log polyline { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lx-spark i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--text); }
+.lx-v { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lx-v b { font-size: 15px; }
+.lx-sets { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.lx-sets b { color: var(--text); }
+.lx-sets small { font-size: 12px; }
+.lx-sets u { text-decoration: none; }
+.lx-row.out .lx-sets b { color: inherit; font-weight: 400; }
+.lx-open { padding: 22px 0 34px; }
+.lx-what { margin: 0 0 26px 90px; max-width: 78ch; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.lx-what b { color: var(--text); }
+/* a line over time: round ticks on the left, the months under it, the time looked at as a band, and a mark that
+   follows the pointer. Three months fill its width; it moves sideways to what lies before. */
+.lp { display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 16px; font-size: 12px; color: var(--muted); }
+.lp-y, .lp-area, .lp-x { position: relative; }
+.lp-y, .lp-area { height: 190px; }
+.lp-y { margin-top: 8px; }
+.lp-y span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp-scroll { overflow-x: auto; overflow-y: hidden; padding: 8px 8px 0 0; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; cursor: grab; }
+.lp-scroll.dragging { cursor: grabbing; user-select: none; }
+.lp-wide { min-width: 100%; }
+.lp-area { touch-action: pan-x pan-y; }
+.lp-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#log .lp-raw polyline { stroke: var(--none); stroke-width: 1; }
+.lp-grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--hair); pointer-events: none; }
+.lp-grid.zero { border-top-color: var(--edge); }
+.lp-month { position: absolute; top: 0; bottom: -6px; border-left: 1px solid var(--hair); pointer-events: none; }
+.lp-prog { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--muted); pointer-events: none; }
+.lp-prog span { position: absolute; top: 1px; left: 6px; font-size: 11px; font-style: normal; font-weight: 500; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+.lp-prog.left span { left: auto; right: 6px; }
+.lp-band { position: absolute; top: 0; bottom: 0; right: 0; background: var(--wash); border-left: 1px solid var(--edge); pointer-events: none; }
+.lp-dot { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--ground); border: 1.5px solid var(--text); pointer-events: none; }
+.lp-cross { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--text); opacity: 0.35; pointer-events: none; }
+.lp-at { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px var(--ground); pointer-events: none; }
+.lp-cross[hidden], .lp-at[hidden] { display: none; }
+.lp-x { height: 30px; }
+.lp-x span { position: absolute; top: 9px; padding-left: 6px; white-space: nowrap; }
+.lx-list { margin: 24px 0 0 90px; max-width: 720px; }
+.lx-list li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 76px; column-gap: 16px; padding: 5px 0; font-size: 13.5px; }
+.lx-when, .lx-est { color: var(--muted); }
+.lx-est { text-align: right; }
+.lx-more { margin: 10px 0 0 90px; font-size: 12.5px; color: var(--muted); }
+
+/* sessions: the day, the plan's day it was, and its three numbers */
+.ls { margin-top: 24px; }
+.ls-row { grid-template-columns: 180px minmax(0, 1fr) 190px 112px 104px 104px; column-gap: 26px; align-items: start; }
+.ls-res { display: flex; gap: 12px; }
+.ls-res .lv { font-size: 13px; gap: 6px; }
+.ls-when { font-size: 15px; }
+.ls-day { font-size: 14px; color: var(--muted); }
+.ls-n { text-align: right; font-size: 14.5px; white-space: nowrap; }
+.ls-n small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.ls-open { padding: 12px 0 26px 206px; }
+.ls-start { display: flex; align-items: center; gap: 14px; margin: 10px 0 14px; font-size: 13px; color: var(--muted); }
+.ls-start::after { content: ''; flex: 1; border-top: 1px dashed var(--edge); }
+.ls-start b { font-weight: 500; color: var(--text); }
+.ls-open li { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr) 104px 104px; column-gap: 26px; align-items: start; padding: 7px 0; font-size: 14px; }
+.ls-open small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.ls-sets small { margin-top: 1px; }
+.ls-est { text-align: right; white-space: nowrap; }
+.ls-move .lv { font-size: 14px; }
+.ls-move small.top { color: var(--good); }
+
 .credit { margin-top: 90px; padding-top: 10px; font-size: 12px; color: var(--muted); }
 .credit a { color: inherit; }
 
@@ -627,6 +772,41 @@ h3 + .key { margin: 6px 0 2px; }
   .vchart { --c1: 132px; --c3: 34px; --c4: 62px; --gap: 8px; }
   .v-name { font-size: 13px; }
   .tiles.three { grid-template-columns: minmax(0, 1fr); }
+
+  /* the log */
+  .days:has(.log) { grid-template-columns: repeat(7, minmax(0, 1fr)) auto auto; }
+  .days:has(.log) .day.week { padding: 0 10px; }
+  .day.log { margin-left: 0; }
+  #log { margin-top: 44px; }
+  .lm-row { grid-template-columns: 118px 66px minmax(0, 1fr) 42px; column-gap: 10px; }
+  .lm-name { font-size: 13.5px; }
+  .lv { font-size: 12.5px; gap: 5px; }
+  .lo-facts b { display: block; }
+  .lm-list { margin-left: 0; }
+  .lm-list li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; }
+  .lm-list .lx-sets { grid-column: 1 / -1; }
+  .lm-from { display: none; }
+  .lx-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
+  .lx-v { grid-area: 1 / 2; }
+  .lx-spark { grid-area: 2 / 2; width: 96px; }
+  .lx-sets { grid-area: 2 / 1; font-size: 13px; }
+  .lx-what { margin-left: 0; }
+  .lp { grid-template-columns: 46px minmax(0, 1fr); column-gap: 10px; }
+  .lp-y, .lp-area { height: 170px; }
+  .lx-list, .lx-more { margin-left: 0; }
+  .lx-list li { grid-template-columns: 96px minmax(0, 1fr); }
+  .lx-est { display: none; }
+  .ls-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+  .ls-when { grid-column: 1 / 3; }
+  .ls-res { grid-column: 1 / -1; }
+  .ls-day { text-align: right; }
+  .ls-n { text-align: left; }
+  .ls-open { padding-left: 0; }
+  .ls-open li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 9px 0; }
+  .ls-name, .ls-sets { grid-column: 1 / -1; }
+  .ls-est { text-align: left; }
+  .ls-est small { display: inline; margin-left: 6px; }
+  .ls-move { display: flex; align-items: baseline; gap: 8px; }
 }
 @media (max-width: 360px) {
   .vchart { --c1: 124px; }

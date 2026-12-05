@@ -179,8 +179,10 @@ the charts follow every change at once.
 - **Click an exercise** to hold that view; click again to release it. This also
   works from the keyboard.
 - **Sets, reps and rest belong to the exercise**, so they are the same on
-  every day it is in, unless a day gives its own in the program. An exercise that gives none takes the usual 3 × 8–15 and
-  2 minutes of rest.
+  every day it is in, unless a day gives its own in the program. An exercise that gives none takes the usual 3 × 10–15 and
+  2 minutes of rest. The library gives a rep range to every exercise that is not a single-joint one:
+  8–12 for lifts over more than one joint, 6–10 for squats, chin-ups and pull-ups, 5–8 for the
+  deadlift, 8–15 for calves and 10–20 for the lateral raise and the reverse fly. A plank is held and has no reps.
 - **Changing them on the page:** while an exercise is held, its sets (one at a
   time), its reps (typed in) and its rest between sets (in 15-second steps)
   can be changed, or all three reset at once. A change holds on every day the exercise is in, is
@@ -326,6 +328,96 @@ session's muscles will be.
     session the rating, overloaded muscles, muscles trained too soon and
     wasted sets.
 
+### The log
+- A person's data may come with a **log**: the sets they have done, each with
+  its exercise, weight, reps and time. The page then has one more tab, **Log**,
+  beside the days and the week. Without a log the tab is not there.
+- The log is about what was done, not what is planned, and has no body
+  figures. Nothing in it can be changed on the page.
+- **The time looked at** is chosen at the top and holds for the whole tab: the
+  last 4 weeks, the last 12 weeks, or the time since the chosen program was
+  started. The choice is kept in the browser.
+- **Verdict:** every exercise and every muscle gets one word for that time:
+  rising, flat or falling. An exercise whose best set has been the same for
+  four sessions or more in a row is stalled, whatever it did before, and says
+  for how many. One with too few sessions to compare is new; one taken up
+  again after a long break is resumed, and is set against its last session
+  before the break, with that session's date.
+- **Overview:** how many exercises are rising, flat, stalled, falling, and
+  new or resumed; the biggest gain and the biggest drop; the stalled ones by
+  name; and how many of the starred muscles are rising, with the ones that
+  are not.
+- **Muscles:** every muscle with its verdict and the change of its estimated
+  strength, from the exercises that train it as a primary mover, which are
+  named beside it: every one of them done in the time looked at. The starred
+  muscles lead. Muscles with nothing to measure in that time share one line
+  at the end; one that has a history opens from there. It stands in for
+  growth; size is not measured.
+- **How a section is read:** each section opens with one sentence. How its
+  numbers are worked out is behind "How this is read" in that sentence.
+- **A muscle's history:** a click on a muscle opens how its estimated strength
+  has moved over the whole log, with a point for each session. Every value is
+  set against where the muscle stood when the time looked at began, so the
+  chart reads the same change as the muscle's row. The line follows the
+  sessions over weeks: a muscle is not taken to gain or lose strength in one
+  session, and it loses more slowly than it gains. A fainter line shows what
+  each session alone says. Under the chart are the muscle's exercises with their verdict, change
+  and the two sets it is read from, for the time looked at.
+- **Charts of the log** (an exercise's and a muscle's) cover the whole log
+  whatever time is looked at. They open on the last three months, which fill
+  the width; earlier sessions are reached by scrolling the chart sideways or
+  dragging it with the mouse. They have round values on the left and every
+  month named under them, and show the time looked at as a band. The pointer
+  anywhere on a chart marks the nearest session and says what was done in it;
+  a finger does the same.
+- **What was added:** beside an exercise's sets stands what they added, each
+  as its own figure: "+2.5 kg", "+3 reps", "+1 set". In its list of sessions
+  that is against the session before: the weight of the heaviest set, the
+  reps set by set where the weight is no less, and the number of sets. In its
+  row it is the best set now against the best set then. Only what went up is
+  said.
+- **Above the program:** wherever sets are shown, reps over the top of the
+  reps the program gives the exercise are marked, and so is every set past
+  the program's number of sets. Fewer reps or sets are not marked. Beside
+  such sets stands an exclamation mark; pointed at or touched, it says what
+  is above and what the program gives the exercise. Only sessions of the
+  program trained now are marked, and only while that program is the one
+  looked at: sets done before it was started were not done by its numbers.
+- **Exercises:** one row per exercise with its verdict, its change in percent,
+  and the two sets the change is read from: the best set it had when the time
+  began, with its date, and the best set of its last session. A line shows
+  its sessions in between. The program's exercises come first; the others are
+  folded away. A switch narrows the list to one day of the program, in that day's
+  order: any training day can be chosen, and one of them is named as the day
+  that is trained next. That is today's day until its session is over by the
+  clock (the hour the person trains and the length worked out for the day),
+  else the first training day after it. Choosing it follows along as the days
+  pass; choosing another day stays on that day. An exercise of the day with
+  no sets in the log is listed as such. The choice is kept in the browser.
+  A click opens the exercise: its estimated maximum now and at
+  its highest, every session as a point over time, with the sets of a point
+  shown when it is pointed at, and its last ten sessions as a list.
+- **Programs:** every session belongs to the program that was being trained
+  on its day, so it shows when the program changed: the list of sessions has
+  a line with the program's name and date where it was started, and every
+  line over time has a mark with its name on that day.
+- **Sessions:** every logged session, the newest first, with how many of its
+  exercises went up, stayed flat and went down against the time before, its
+  length, its sets and the usual time from one set of an exercise to the next. A session
+  that matches a day of its own program is named after it and shows the length
+  and the sets the program has for that day. A click opens a session: its
+  exercises in the order they were started, with the sets of each, and a mark
+  on two that were done in turn. Each exercise is set against the time
+  before it: what was added, the sets of that time with its date, its
+  estimated maximum (or most reps), the change of the estimated maximum with
+  its verdict, and a note when it is the highest the log had seen by then.
+- **How sets are written:** the weight, then the reps of each set; sets in a
+  row with the same reps are written once with their number, so four sets of
+  ten are "4×10" and 10, 10, 10, 8 is "3×10, 8". For an exercise done at body
+  weight, the reps come first and the body weight is a note after them.
+- The log is made from an export of the app the sets are logged in; see "The
+  log file".
+
 ### On a phone
 - The page fits a narrow screen: everything is in one column, and the week is
   one line of days by their short names, a day with a session marked.
@@ -342,7 +434,7 @@ session's muscles will be.
 - The chosen program is kept in the address (and in the browser), so a reload
   opens the same program.
 - Deep links: `index.html?program=full-body&tab=week&muscle=lats`
-  (`tab` is `0`–`6` for Monday–Sunday, or `week`).
+  (`tab` is `0`–`6` for Monday–Sunday, `week`, or `log` when there is a log).
 
 ## How the numbers work
 
@@ -360,7 +452,7 @@ out from those files when the page loads. Change a value, reload, and the page f
 | Left-over fatigue that counts as "not recovered" | a quarter of a full session | `MODEL.rehitCarry` |
 | Smallest new load for "trained before recovered" to apply | 2 effective sets | `MODEL.rehitLoad` |
 | Rest between sets, unless an exercise gives its own | 2 minutes | `MODEL.restSeconds` |
-| Sets and reps, unless an exercise gives its own | 3 × 8–15 | `MODEL.sets`, `MODEL.reps` |
+| Sets and reps, unless an exercise gives its own | 3 × 10–15 | `MODEL.sets`, `MODEL.reps` |
 | Time one set takes | 45 seconds | `MODEL.setSeconds` |
 | Time a round of a superset takes more, for changing between its two exercises | 15 seconds | `MODEL.switchSeconds` |
 | Share of the weekly goal under which work counts as maintenance | a third; half for the Senior profile | `MODEL.weekKeep`, a profile's `weekKeep` |
@@ -541,6 +633,76 @@ browser keeps: **`user.json`**, which the server reads and writes. It holds
 the person, their own sets, reps and rest by exercise, the starred muscles and
 the programs, and may hold notes. It is not part of the repository either.
 
+### The log file
+Run with the server, a person's log lies beside `user.json` as **`log.json`**.
+The server hands it to the page with the saved data, for reading only, when it
+belongs to that person: its `"user"` is the `"id"` in `user.json`. It is not
+part of the repository.
+
+- `tools/log/setgraph.js` makes it from a set export (CSV) of the Setgraph
+  app: `node tools/log/setgraph.js <export.csv> <log.json>`.
+- **Names:** the file holds a list of the exercise names as they were logged,
+  each with the exercise of the library it is, or none. The matching is done
+  once, by hand, and kept in the file; a later export only needs a line for a
+  name that is new, and the tool stops, writing nothing, until it has one. A
+  name marked `"body"` is logged with the person's body weight.
+- **Sessions:** one per day that has sets. A set is its name (by its place in
+  the list), kg, reps and the seconds since the session's first set, plus the
+  RPE where its note gave one.
+- `"since"` leaves out everything before a day.
+- **Progress** is tracked by the name as logged, so two machines for the same
+  exercise keep their own lines; **muscles** come from the library's exercise.
+  A name with no exercise of the library is listed in its sessions and counts
+  for no muscle.
+- **Estimated maximum:** the best set of a session, as weight × (1 + reps ÷ 30).
+  An exercise logged with body weight is read by its reps in its own row, and
+  by the estimated maximum with the body weight as the weight where a muscle's
+  change is worked out.
+- **An exercise's change** over the time looked at: its estimated maximum at
+  the end of that time against the one it had when the time began. Both are
+  the average of two sessions, so one good or bad day does not make the
+  change: its last two in the time, against the two it starts from. Those
+  are its last two before the time, unless they lie further back than the
+  time is long (or than four weeks, if that is more); else its first in it.
+  With fewer than four sessions to read from it is one against one. The two
+  sets shown beside the change are the best of the later session of each
+  pair. A change within 1.5% either way is flat. With fewer than three
+  sessions in the log an exercise is new. With one session in the time and
+  nothing in reach before it, it is resumed: set against its last session
+  before the break, and left out of the biggest gain and drop.
+- **Stalled:** the best set of the last four sessions or more is the same
+  (the estimated maximum within half a percent), with no break of more than
+  12 weeks between them.
+- **A session's result:** each of its exercises against its own session
+  before, by the same 1.5%.
+- **Programs:** the file lists the day each program was started, with the
+  program's id. A session belongs to the last program started by its day;
+  sessions before the first belong to none. A line is added when the person
+  changes to another program, or starts a changed version of the same one
+  (the same id again). A third field names a program that is no longer in
+  `user.json` or has changed since. "This program" is the time since the
+  program of the last session was started. A session is one of its program's
+  days when most of the two's exercises are shared.
+- **A muscle's history** is worked out in two steps.
+  - What the sessions say: it starts at zero at the muscle's first session.
+    Every later session of an exercise that trains it as a primary mover moves
+    it by that exercise's step from its session before, counted by the
+    exercise's share of the muscle's sets in the 12 weeks up to the session. A
+    first session of an exercise, and one after a break of more than 12 weeks,
+    moves nothing.
+  - What the muscle is taken to be: at each session the line closes a part of
+    its distance to what the sessions say. The longer since the session
+    before, the more of it: about two thirds in 3 weeks upwards, and in 10
+    weeks downwards. So one weak session barely moves it, and a gain shows
+    over weeks.
+- **A muscle's change** over the time looked at is how far that line has
+  moved in it, from where it stood when the time began.
+- **The program's range** for an exercise is the top of its reps ("8–15": 15)
+  and its sets, the most that any day of the chosen program gives it. It
+  holds for the sessions that belong to the program of the last session.
+- **A session's length** runs from its first set to its last. Times are those
+  of logging a set, so "set to set" holds the set as well as the rest.
+
 Without the server, what is changed on the page itself is kept in the browser, on top of both
 files: sets, reps and rest, the starred muscles, the chosen program, and the
 programs and the person once they are changed there (see "Changing a program
@@ -586,6 +748,8 @@ an older copy of them.
 | `user.example.js` | A starting point for `user.js` |
 | `server.js` | Serves the page and saves what is changed on it, behind a PIN (plain Node, no packages) |
 | `user.json` | What the server saves: one person's programs, profile, sets and stars (not in the repository) |
+| `log.json` | One person's log of done sets, read by the server (not in the repository) |
+| `tools/log/` | Makes `log.json` from an app's export |
 | `body.js` | Body map shapes (generated, do not edit by hand) |
 | `img/` | Shading images for the two figures (generated) |
 | `app.js` | Fatigue model, charts, rendering and interaction |

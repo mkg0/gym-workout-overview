@@ -86,6 +86,10 @@ phone.
   into `backups/`. The last 30 are kept.
 - **Notes.** A program, a day or an exercise in `user.json` may carry a
   `"note"`. The page does not show notes; it keeps them when it saves.
+- **A log of done sets.** A `log.json` beside `user.json` adds a Log tab: what
+  you did the last time, how each exercise and muscle has moved, and every
+  logged session. `tools/log/setgraph.js` makes it from a Setgraph export;
+  the page only reads it.
 - **The connection is not encrypted.** The server speaks plain HTTP, which is
   fine on a home network you trust and not on a shared or public one.
 
@@ -158,6 +162,7 @@ The full description of every feature and rule is in [`project.md`](project.md).
 | `app.js` | Fatigue model, charts, rendering and interaction |
 | `body.js`, `img/` | The body figures (generated, not edited by hand) |
 | `tools/body/` | Scripts that rebuild the figures from the 3D model |
+| `tools/log/` | Makes the log of done sets from an app's export |
 | `project.md` | Purpose, features and the model in full |
 | `docs/` | The screenshot above |
 

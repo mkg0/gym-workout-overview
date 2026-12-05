@@ -10,12 +10,16 @@
 // Reading is open to whoever can reach the server. Changing anything needs the PIN: it is set once,
 // from this computer, and a device that has given it stays signed in for 30 days.
 // To set a new PIN, stop the server, delete .auth.json and start it again.
+//
+// A log of the sets the person has done may lie beside user.json, as log.json (tools/log makes it
+// from an app's export). The page is given it with the saved data, for reading only, when it
+// names the person it belongs to: its "user" is the "id" in user.json.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
 const ROOT = __dirname;
 const DIR = path.resolve(process.env.WO_DIR || ROOT);          // where the person's data is kept
-const USER = path.join(DIR, 'user.json'), AUTH = path.join(DIR, '.auth.json'), BACKUPS = path.join(DIR, 'backups');
+const USER = path.join(DIR, 'user.json'), LOG = path.join(DIR, 'log.json'), AUTH = path.join(DIR, '.auth.json'), BACKUPS = path.join(DIR, 'backups');
 const PORT = +process.env.PORT || 8765, HOST = process.env.HOST || '0.0.0.0';
 
 // ---- what is handed out: the page's own files and nothing else ----
@@ -115,6 +119,7 @@ function userIn(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('not an object');
   const out = {};
   if (text(d.note, 4000)) out.note = d.note;
+  if (typeof d.id === 'string' && ID.test(d.id)) out.id = d.id;   // who the file is about: a log of done sets names it
   if (d.person && typeof d.person === 'object') out.person = clean({ sex: text(d.person.sex, 20), born: count(d.person.born, 1900, 2100), age: count(d.person.age, 1, 120), workoutHour: count(d.person.workoutHour, 0, 23.99) });
   if (d.exercises && typeof d.exercises === 'object') {
     out.exercises = {};
@@ -143,6 +148,13 @@ function writeFile(file, body, mode = 0o644) {   // whole or not at all: written
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, body, { mode });
   fs.renameSync(tmp, file);
+}
+// The person's log of done sets, when there is one and it is theirs. It is only read here.
+function readLog(user) {
+  try {
+    const log = JSON.parse(fs.readFileSync(LOG, 'utf8'));
+    return user && typeof user.id === 'string' && log && log.user === user.id && Array.isArray(log.names) && Array.isArray(log.sessions) ? log : null;
+  } catch { return null; }
 }
 function readUser() { try { return JSON.parse(fs.readFileSync(USER, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
 // Which state of the file a page has: a save is only taken from a page that has the newest one,
@@ -179,7 +191,7 @@ async function api(req, res, url) {
   if (url === '/api/user' && req.method === 'GET') {
     let user = null, broken = false;
     try { user = readUser(); } catch { broken = true; }
-    return send(res, 200, { app: 'workout-overview', user, broken, version: versionOf(), pin: !!auth.pin, signedIn: signedIn(req), local: isLocal(req) });
+    return send(res, 200, { app: 'workout-overview', user, log: readLog(user), broken, version: versionOf(), pin: !!auth.pin, signedIn: signedIn(req), local: isLocal(req) });
   }
   if (!fromPage(req)) return send(res, 403, { error: 'not from the page' });
 
